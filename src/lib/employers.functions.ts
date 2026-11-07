@@ -111,8 +111,9 @@ export const generateOutreach = createServerFn({ method: "POST" })
     if (!employer || !candidate) throw new Error("Match not found.");
     if (!link?.active) throw new Error("Publish the candidate's profile link first — the email links to it.");
 
-    const origin = process.env["VITE_SUPABASE_URL"] ? "" : ""; // URL built client-side; placeholder replaced below
-    const profileUrl = `{{PROFILE_URL}}${link.token}`;
+    // The recruiter copies the email and sends it themselves; the link is
+    // written relative and the screen swaps in the site's origin on copy.
+    const profileUrl = `/p/${link.token}`;
     const draft = await draftOutreachEmail({
       employerName: employer.name,
       jobTitle: employer.job_title,

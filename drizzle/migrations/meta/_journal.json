@@ -8,6 +8,13 @@
       "when": 1794022608561,
       "tag": "0000_signature_reverse_marketing_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794022760941,
+      "tag": "0001_resumes_bucket_policies",
+      "breakpoints": true
     }
   ]
 }
