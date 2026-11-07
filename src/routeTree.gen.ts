@@ -10,32 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuditRouteImport } from './routes/audit'
-import { Route as DataRouteImport } from './routes/data'
-import { Route as OffersRouteImport } from './routes/offers'
 import { Route as PeopleRouteImport } from './routes/people'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as ShiftsJobIdRouteImport } from './routes/shifts.$jobId'
-import { Route as ApiPublicCronSyncRouteImport } from './routes/api/public/cron/sync'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuditRoute = AuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DataRoute = DataRouteImport.update({
-  id: '/data',
-  path: '/data',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OffersRoute = OffersRouteImport.update({
-  id: '/offers',
-  path: '/offers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PeopleRoute = PeopleRouteImport.update({
@@ -48,90 +28,35 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ShiftsJobIdRoute = ShiftsJobIdRouteImport.update({
-  id: '/shifts/$jobId',
-  path: '/shifts/$jobId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicCronSyncRoute = ApiPublicCronSyncRouteImport.update({
-  id: '/api/public/cron/sync',
-  path: '/api/public/cron/sync',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/audit': typeof AuditRoute
-  '/data': typeof DataRoute
-  '/offers': typeof OffersRoute
   '/people': typeof PeopleRoute
   '/settings': typeof SettingsRoute
-  '/shifts/$jobId': typeof ShiftsJobIdRoute
-  '/api/public/cron/sync': typeof ApiPublicCronSyncRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/audit': typeof AuditRoute
-  '/data': typeof DataRoute
-  '/offers': typeof OffersRoute
   '/people': typeof PeopleRoute
   '/settings': typeof SettingsRoute
-  '/shifts/$jobId': typeof ShiftsJobIdRoute
-  '/api/public/cron/sync': typeof ApiPublicCronSyncRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/audit': typeof AuditRoute
-  '/data': typeof DataRoute
-  '/offers': typeof OffersRoute
   '/people': typeof PeopleRoute
   '/settings': typeof SettingsRoute
-  '/shifts/$jobId': typeof ShiftsJobIdRoute
-  '/api/public/cron/sync': typeof ApiPublicCronSyncRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/audit'
-    | '/data'
-    | '/offers'
-    | '/people'
-    | '/settings'
-    | '/shifts/$jobId'
-    | '/api/public/cron/sync'
+  fullPaths: '/' | '/people' | '/settings'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/audit'
-    | '/data'
-    | '/offers'
-    | '/people'
-    | '/settings'
-    | '/shifts/$jobId'
-    | '/api/public/cron/sync'
-  id:
-    | '__root__'
-    | '/'
-    | '/audit'
-    | '/data'
-    | '/offers'
-    | '/people'
-    | '/settings'
-    | '/shifts/$jobId'
-    | '/api/public/cron/sync'
+  to: '/' | '/people' | '/settings'
+  id: '__root__' | '/' | '/people' | '/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AuditRoute: typeof AuditRoute
-  DataRoute: typeof DataRoute
-  OffersRoute: typeof OffersRoute
   PeopleRoute: typeof PeopleRoute
   SettingsRoute: typeof SettingsRoute
-  ShiftsJobIdRoute: typeof ShiftsJobIdRoute
-  ApiPublicCronSyncRoute: typeof ApiPublicCronSyncRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,27 +66,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/audit': {
-      id: '/audit'
-      path: '/audit'
-      fullPath: '/audit'
-      preLoaderRoute: typeof AuditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/data': {
-      id: '/data'
-      path: '/data'
-      fullPath: '/data'
-      preLoaderRoute: typeof DataRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/offers': {
-      id: '/offers'
-      path: '/offers'
-      fullPath: '/offers'
-      preLoaderRoute: typeof OffersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/people': {
@@ -178,32 +82,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/shifts/$jobId': {
-      id: '/shifts/$jobId'
-      path: '/shifts/$jobId'
-      fullPath: '/shifts/$jobId'
-      preLoaderRoute: typeof ShiftsJobIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/cron/sync': {
-      id: '/api/public/cron/sync'
-      path: '/api/public/cron/sync'
-      fullPath: '/api/public/cron/sync'
-      preLoaderRoute: typeof ApiPublicCronSyncRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AuditRoute: AuditRoute,
-  DataRoute: DataRoute,
-  OffersRoute: OffersRoute,
   PeopleRoute: PeopleRoute,
   SettingsRoute: SettingsRoute,
-  ShiftsJobIdRoute: ShiftsJobIdRoute,
-  ApiPublicCronSyncRoute: ApiPublicCronSyncRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
