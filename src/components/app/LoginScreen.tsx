@@ -1,5 +1,5 @@
 // Email-link sign-in. Only @signaturestaff.com.au addresses: checked here, and enforced
-// by the database (docs/database-v2.sql refuses any other address before an account exists).
+// by the database (the handle_new_auth_user trigger refuses any other address).
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { btn, btnPrimary, input } from "./bits";
@@ -18,7 +18,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           <span className="inline-flex items-center rounded-full bg-white px-3 py-1.5">
             <img src="/brand/signature-staff-logo.png" alt="Signature Staff" className="h-7 w-auto" width={120} height={28} />
           </span>
-          <span className="font-display text-xl font-extrabold tracking-wide">Shift Matcher</span>
+          <span className="font-display text-xl font-extrabold tracking-wide">Reverse Marketing</span>
         </div>
       </header>
       <main className="mx-auto max-w-md px-4 py-10">{children}</main>
@@ -100,7 +100,7 @@ export function NoAccessScreen({ email, onSignOut }: { email: string; onSignOut:
     <Frame>
       <h1 className="text-3xl font-extrabold">No access yet</h1>
       <p className="mt-4">
-        You're signed in as <strong>{email}</strong>, but this account hasn't been given access to Shift Matcher. Ask Jack, Stacey or Lorena.
+        You're signed in as <strong>{email}</strong>, but this account hasn't been given access to Signature Reverse Marketing. Ask Jack, Stacey or Lorena.
       </p>
       <button type="button" className={`${btn} mt-4`} onClick={onSignOut}>
         Sign out
