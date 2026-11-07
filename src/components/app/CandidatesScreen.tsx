@@ -7,7 +7,7 @@ import { btnPrimary, Chip, Empty } from "./bits";
 export function CandidatesScreen() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["candidates"],
-    queryFn: () => listCandidates({ data: {} }),
+    queryFn: () => listCandidates(),
   });
 
   return (

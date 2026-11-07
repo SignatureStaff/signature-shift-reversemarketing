@@ -8,7 +8,7 @@ export function SettingsScreen() {
   const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
 
   useEffect(() => {
-    void getSettings({ data: {} }).then((s) => {
+    void getSettings().then((s) => {
       setSignature(s["email_signature"] ?? "The Signature Staff team\nSignature Staff, Cairns\nhello@signaturestaff.com.au");
       setState("idle");
     });

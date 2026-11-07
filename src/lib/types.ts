@@ -11,6 +11,7 @@ export interface AppUser {
 
 /** The editable profile details extracted from a resume. */
 export interface ProfileData {
+  [key: string]: string | string[];
   skills: string[];
   experience: string;
   target_titles: string[];

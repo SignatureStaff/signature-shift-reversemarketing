@@ -64,12 +64,12 @@ export function scoreJob(job: ScoredJob, profile: ProfileData, now = Date.now())
 }
 
 /** Group jobs by employer, keeping the best-scoring job per employer. */
-export function groupByEmployer(
-  jobs: ScoredJob[],
+export function groupByEmployer<T extends ScoredJob>(
+  jobs: T[],
   profile: ProfileData,
   now = Date.now(),
-): { company: string; job: ScoredJob; score: number; reason: string }[] {
-  const best = new Map<string, { company: string; job: ScoredJob; score: number; reason: string }>();
+): { company: string; job: T; score: number; reason: string }[] {
+  const best = new Map<string, { company: string; job: T; score: number; reason: string }>();
   for (const job of jobs) {
     const key = job.company.trim().toLowerCase();
     if (!key) continue;
