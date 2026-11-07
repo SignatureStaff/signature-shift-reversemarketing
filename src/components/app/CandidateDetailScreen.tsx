@@ -1,0 +1,318 @@
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getCandidateDetail,
+  saveProfile,
+  generaliseCandidateProfile,
+  publishProfile,
+  setLinkActive,
+} from "@/lib/candidates.functions";
+import {
+  searchEmployers,
+  addManualEmployer,
+  updateMatchStatus,
+  generateOutreach,
+  saveDraft,
+} from "@/lib/employers.functions";
+import { MATCH_STATUSES, type ProfileData, type MatchStatus } from "@/lib/types";
+import { formatDate, formatTime } from "@/lib/domain/time";
+import { btn, btnPrimary, input, Chip, CopyButton, Empty, Section } from "./bits";
+
+function ListEditor({ label, values, onChange }: { label: string; values: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <label className="grid gap-1 text-sm">
+      <span className="font-semibold">{label}</span>
+      <input
+        className={input}
+        value={values.join(", ")}
+        onChange={(e) =>
+          onChange(
+            e.target.value
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          )
+        }
+        placeholder="Separate with commas"
+      />
+    </label>
+  );
+}
+
+export function CandidateDetailScreen({ candidateId }: { candidateId: string }) {
+  const qc = useQueryClient();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["candidate", candidateId],
+    queryFn: () => getCandidateDetail({ data: { id: candidateId } }),
+  });
+
+  const [edited, setEdited] = useState<ProfileData | null>(null);
+  const [summary, setSummary] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [manual, setManual] = useState({ name: "", jobTitle: "", location: "", adUrl: "", notes: "" });
+  const [draftEdits, setDraftEdits] = useState<Record<string, { subject: string; body: string }>>({});
+
+  useEffect(() => {
+    if (data?.profile) {
+      setEdited(data.profile.edited);
+      setSummary(data.profile.summary ?? "");
+    }
+    if (data?.link) setHeadline(data.link.headline ?? "");
+  }, [data]);
+
+  const reload = () => qc.invalidateQueries({ queryKey: ["candidate", candidateId] });
+
+  const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(key);
+    setProblem(null);
+    setNotice(null);
+    try {
+      await fn();
+      if (ok) setNotice(ok);
+      await reload();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (isLoading) return <p className="mt-6 text-muted-foreground">Loading candidate…</p>;
+  if (error || !data) return <p className="mt-6 text-muted-foreground">Couldn't load this candidate.</p>;
+
+  const { candidate, profile, consent, link, matches } = data;
+  const profileUrl = link ? `${window.location.origin}/p/${link.token}` : null;
+
+  return (
+    <div className="mt-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-extrabold">
+          {candidate.first_name} {candidate.surname ?? ""}
+        </h1>
+        {link?.active ? <Chip tone="good">Profile link live</Chip> : <Chip>Not published</Chip>}
+      </div>
+      {consent && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Screened and authorised — confirmed by {consent.confirmed_by_name ?? "unknown"} on{" "}
+          {formatDate(Date.parse(consent.confirmed_at))} at {formatTime(Date.parse(consent.confirmed_at))}.
+        </p>
+      )}
+
+      {problem && (
+        <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          {problem}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mt-4 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
+          {notice}
+        </p>
+      )}
+
+      <Section title="Profile" id="profile">
+        {profile && edited && (
+          <div className="grid gap-3">
+            <label className="grid gap-1 text-sm">
+              <span className="font-semibold">Headline (shown on the public profile)</span>
+              <input className={input} value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="e.g. Experienced chef de partie, 8 years in fine dining" />
+            </label>
+            <ListEditor label="Target job titles" values={edited.target_titles} onChange={(v) => setEdited({ ...edited, target_titles: v })} />
+            <ListEditor label="Preferred locations" values={edited.locations} onChange={(v) => setEdited({ ...edited, locations: v })} />
+            <ListEditor label="Industries" values={edited.industries} onChange={(v) => setEdited({ ...edited, industries: v })} />
+            <ListEditor label="Skills" values={edited.skills} onChange={(v) => setEdited({ ...edited, skills: v })} />
+            <label className="grid gap-1 text-sm">
+              <span className="font-semibold">Availability</span>
+              <input className={input} value={edited.availability} onChange={(e) => setEdited({ ...edited, availability: e.target.value })} />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-semibold">Experience</span>
+              <textarea className={`${input} min-h-24 py-2`} value={edited.experience} onChange={(e) => setEdited({ ...edited, experience: e.target.value })} />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-semibold">Summary (first name only — shown to employers)</span>
+              <textarea className={`${input} min-h-28 py-2`} value={summary} onChange={(e) => setSummary(e.target.value)} />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={btn} disabled={busy !== null} onClick={() => void act("save", () => saveProfile({ data: { candidateId, edited, summary } }), "Profile saved.")}>
+                {busy === "save" ? "Saving…" : "Save profile"}
+              </button>
+              <button
+                type="button"
+                className={btn}
+                disabled={busy !== null}
+                onClick={() =>
+                  void act("generalise", async () => {
+                    await saveProfile({ data: { candidateId, edited, summary } });
+                    await generaliseCandidateProfile({ data: { candidateId } });
+                  }, "Identifying details generalised — review the wording below.")
+                }
+              >
+                {busy === "generalise" ? "Generalising…" : "Generalise identifying details"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section title="Public profile link" id="link">
+        <p className="text-sm text-muted-foreground">
+          Shows <strong>{candidate.first_name}</strong> only — no surname, contact details or referees. Nothing is
+          visible until you approve it, and you can deactivate the link at any time.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {link?.active ? (
+            <>
+              <CopyButton text={profileUrl ?? ""} label="Copy link" />
+              <a href={profileUrl ?? "#"} target="_blank" rel="noreferrer" className={btn}>
+                View page
+              </a>
+              <button type="button" className={btn} disabled={busy !== null} onClick={() => void act("deactivate", () => setLinkActive({ data: { candidateId, active: false } }), "Link deactivated.")}>
+                Deactivate link
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={busy !== null}
+              onClick={() =>
+                void act("publish", async () => {
+                  await saveProfile({ data: { candidateId, edited: edited!, summary } });
+                  await publishProfile({ data: { candidateId, headline } });
+                }, "Profile approved — the link is live.")
+              }
+            >
+              {busy === "publish" ? "Publishing…" : link ? "Approve and reactivate link" : "Approve and activate link"}
+            </button>
+          )}
+        </div>
+      </Section>
+
+      <Section title="Employers" count={matches.length} id="employers">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={btnPrimary} disabled={busy !== null} onClick={() => void act("search", () => searchEmployers({ data: { candidateId } }).then((r) => setNotice(`Found ${r.found} employers, added ${r.added} new.`)), "Search finished.")}>
+            {busy === "search" ? "Searching Adzuna…" : "Search advertised roles (Adzuna)"}
+          </button>
+        </div>
+
+        <details className="mt-4 rounded-md border p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Add an employer manually</summary>
+          <form
+            className="mt-3 grid gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(
+                "manual",
+                () => addManualEmployer({ data: { candidateId, ...manual } }).then(() => setManual({ name: "", jobTitle: "", location: "", adUrl: "", notes: "" })),
+                "Employer added.",
+              );
+            }}
+          >
+            <input className={input} placeholder="Employer name" value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} required />
+            <input className={input} placeholder="Role they're hiring for (optional)" value={manual.jobTitle} onChange={(e) => setManual({ ...manual, jobTitle: e.target.value })} />
+            <input className={input} placeholder="Location (optional)" value={manual.location} onChange={(e) => setManual({ ...manual, location: e.target.value })} />
+            <input className={input} placeholder="Job ad link, e.g. from Seek (optional)" value={manual.adUrl} onChange={(e) => setManual({ ...manual, adUrl: e.target.value })} />
+            <input className={input} placeholder="Notes (optional)" value={manual.notes} onChange={(e) => setManual({ ...manual, notes: e.target.value })} />
+            <button type="submit" className={btn} disabled={busy !== null}>
+              Add employer
+            </button>
+          </form>
+        </details>
+
+        {matches.length === 0 ? (
+          <div className="mt-3">
+            <Empty>No employers yet. Search advertised roles or add one manually.</Empty>
+          </div>
+        ) : (
+          <ul className="mt-3 grid gap-3">
+            {matches.map((m) => (
+              <li key={m.id} className="rounded-lg border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">{m.employer?.name ?? "Unknown employer"}</span>
+                  <div className="flex items-center gap-2">
+                    {m.fit_score !== null && <Chip tone="info">Fit {m.fit_score}</Chip>}
+                    <select
+                      aria-label={`Status for ${m.employer?.name ?? "employer"}`}
+                      className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
+                      value={m.status}
+                      onChange={(e) => void act(`status-${m.id}`, () => updateMatchStatus({ data: { matchId: m.id, status: e.target.value as MatchStatus } }))}
+                    >
+                      {MATCH_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s[0]!.toUpperCase() + s.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {[m.employer?.job_title, m.employer?.location, m.fit_reason].filter(Boolean).join(" · ")}
+                </p>
+                {m.employer?.ad_url && (
+                  <a href={m.employer.ad_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-brand-navy underline dark:text-brand-sky">
+                    View the ad
+                  </a>
+                )}
+                {m.status_updated_by && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {m.status} — marked by {m.status_updated_by}
+                    {m.status_updated_at ? ` on ${formatDate(Date.parse(m.status_updated_at))}` : ""}
+                  </p>
+                )}
+
+                <div className="mt-3 border-t pt-3">
+                  {m.draft ? (
+                    <div className="grid gap-2">
+                      <input
+                        aria-label="Email subject"
+                        className={input}
+                        value={draftEdits[m.draft.id]?.subject ?? m.draft.subject ?? ""}
+                        onChange={(e) => setDraftEdits({ ...draftEdits, [m.draft!.id]: { subject: e.target.value, body: draftEdits[m.draft!.id]?.body ?? m.draft!.body ?? "" } })}
+                      />
+                      <textarea
+                        aria-label="Email body"
+                        className={`${input} min-h-40 py-2`}
+                        value={draftEdits[m.draft.id]?.body ?? m.draft.body ?? ""}
+                        onChange={(e) => setDraftEdits({ ...draftEdits, [m.draft!.id]: { subject: draftEdits[m.draft!.id]?.subject ?? m.draft!.subject ?? "", body: e.target.value } })}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <CopyButton
+                          text={`Subject: ${draftEdits[m.draft.id]?.subject ?? m.draft.subject ?? ""}\n\n${(draftEdits[m.draft.id]?.body ?? m.draft.body ?? "").replaceAll("/p/", `${window.location.origin}/p/`)}`}
+                          label="Copy email"
+                        />
+                        <button
+                          type="button"
+                          className={btn}
+                          disabled={busy !== null}
+                          onClick={() => {
+                            const d = draftEdits[m.draft!.id];
+                            if (d) void act(`savedraft-${m.id}`, () => saveDraft({ data: { draftId: m.draft!.id, ...d } }), "Draft saved.");
+                          }}
+                        >
+                          Save edits
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={btn}
+                      disabled={busy !== null || !link?.active}
+                      title={link?.active ? undefined : "Publish the profile link first"}
+                      onClick={() => void act(`draft-${m.id}`, () => generateOutreach({ data: { matchId: m.id } }), "Email draft ready — review and copy it.")}
+                    >
+                      {busy === `draft-${m.id}` ? "Drafting…" : "Draft outreach email"}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  );
+}
