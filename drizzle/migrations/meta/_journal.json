@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794022608561,
+      "tag": "0000_signature_reverse_marketing_schema",
+      "breakpoints": true
+    }
+  ]
 }
