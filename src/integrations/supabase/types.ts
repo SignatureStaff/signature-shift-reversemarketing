@@ -122,6 +122,115 @@ export type Database = {
         }
         Relationships: []
       }
+      candidate_consents: {
+        Row: {
+          candidate_id: string
+          confirmed_at: string
+          confirmed_by: string | null
+          confirmed_by_name: string | null
+          id: string
+        }
+        Insert: {
+          candidate_id: string
+          confirmed_at?: string
+          confirmed_by?: string | null
+          confirmed_by_name?: string | null
+          id?: string
+        }
+        Update: {
+          candidate_id?: string
+          confirmed_at?: string
+          confirmed_by?: string | null
+          confirmed_by_name?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_consents_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      candidate_profiles: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          candidate_id: string
+          edited: Json | null
+          extracted: Json | null
+          generalised: boolean
+          summary: string | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          candidate_id: string
+          edited?: Json | null
+          extracted?: Json | null
+          generalised?: boolean
+          summary?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          candidate_id?: string
+          edited?: Json | null
+          extracted?: Json | null
+          generalised?: boolean
+          summary?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_profiles_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: true
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      candidates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          email: string | null
+          first_name: string
+          id: string
+          phone: string | null
+          resume_path: string | null
+          status: string
+          surname: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          email?: string | null
+          first_name: string
+          id?: string
+          phone?: string | null
+          resume_path?: string | null
+          status?: string
+          surname?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          email?: string | null
+          first_name?: string
+          id?: string
+          phone?: string | null
+          resume_path?: string | null
+          status?: string
+          surname?: string | null
+        }
+        Relationships: []
+      }
       clearances: {
         Row: {
           ccc_cleared: boolean
@@ -146,6 +255,45 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           worker_id?: string
+        }
+        Relationships: []
+      }
+      employers: {
+        Row: {
+          ad_url: string | null
+          adzuna_job_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          job_title: string | null
+          location: string | null
+          name: string
+          notes: string | null
+          source: string
+        }
+        Insert: {
+          ad_url?: string | null
+          adzuna_job_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          job_title?: string | null
+          location?: string | null
+          name: string
+          notes?: string | null
+          source?: string
+        }
+        Update: {
+          ad_url?: string | null
+          adzuna_job_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          job_title?: string | null
+          location?: string | null
+          name?: string
+          notes?: string | null
+          source?: string
         }
         Relationships: []
       }
@@ -182,6 +330,57 @@ export type Database = {
         }
         Relationships: []
       }
+      matches: {
+        Row: {
+          candidate_id: string
+          created_at: string
+          employer_id: string
+          fit_reason: string | null
+          fit_score: number | null
+          id: string
+          status: string
+          status_updated_at: string | null
+          status_updated_by: string | null
+        }
+        Insert: {
+          candidate_id: string
+          created_at?: string
+          employer_id: string
+          fit_reason?: string | null
+          fit_score?: number | null
+          id?: string
+          status?: string
+          status_updated_at?: string | null
+          status_updated_by?: string | null
+        }
+        Update: {
+          candidate_id?: string
+          created_at?: string
+          employer_id?: string
+          fit_reason?: string | null
+          fit_score?: number | null
+          id?: string
+          status?: string
+          status_updated_at?: string | null
+          status_updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matches_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_employer_id_fkey"
+            columns: ["employer_id"]
+            isOneToOne: false
+            referencedRelation: "employers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offers: {
         Row: {
           id: string
@@ -208,6 +407,88 @@ export type Database = {
           worker_id?: string
         }
         Relationships: []
+      }
+      outreach_drafts: {
+        Row: {
+          body: string | null
+          edited_at: string | null
+          edited_by: string | null
+          generated_at: string
+          id: string
+          match_id: string
+          subject: string | null
+        }
+        Insert: {
+          body?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          generated_at?: string
+          id?: string
+          match_id: string
+          subject?: string | null
+        }
+        Update: {
+          body?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          generated_at?: string
+          id?: string
+          match_id?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_drafts_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profile_links: {
+        Row: {
+          activated_at: string | null
+          active: boolean
+          candidate_id: string
+          deactivated_at: string | null
+          details: Json | null
+          first_name: string
+          headline: string | null
+          summary: string
+          token: string
+        }
+        Insert: {
+          activated_at?: string | null
+          active?: boolean
+          candidate_id: string
+          deactivated_at?: string | null
+          details?: Json | null
+          first_name: string
+          headline?: string | null
+          summary: string
+          token: string
+        }
+        Update: {
+          activated_at?: string | null
+          active?: boolean
+          candidate_id?: string
+          deactivated_at?: string | null
+          details?: Json | null
+          first_name?: string
+          headline?: string | null
+          summary?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_links_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: true
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       shifts: {
         Row: {

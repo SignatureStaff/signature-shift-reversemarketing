@@ -1,69 +1,76 @@
-import { useApp } from "@/lib/app/context";
-import type { Role } from "@/lib/app/model";
+import { useState } from "react";
+import { useAuth } from "@/lib/auth";
+import type { Role } from "@/lib/types";
 import { AdminOnly } from "./Shell";
-import { Empty } from "./bits";
+import { Chip } from "./bits";
 
-const ROLES: { role: Role; label: string; help: string }[] = [
-  { role: "admin", label: "Admin", help: "Audit, Data status, Settings and People" },
-  { role: "sender", label: "Sender", help: "Copy staff texts and download the CSV with real data" },
-  { role: "tester", label: "Tester", help: "Can look; copies texts in demo mode only" },
+const ALL_ROLES: { id: Role; label: string }[] = [
+  { id: "recruiter", label: "Recruiter" },
+  { id: "admin", label: "Admin" },
 ];
 
 export function PeopleScreen() {
+  const { people, user, setPersonRoles } = useAuth();
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const toggle = async (userId: string, role: Role, on: boolean) => {
+    const person = people.find((p) => p.id === userId);
+    if (!person) return;
+    const roles = on ? [...new Set([...person.roles, role])] : person.roles.filter((r) => r !== role);
+    setProblem(null);
+    try {
+      await setPersonRoles(userId, roles);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Couldn't save that change.");
+    }
+  };
+
   return (
     <AdminOnly>
-      <People />
-    </AdminOnly>
-  );
-}
-
-function People() {
-  const { backend, people, user, setPersonRoles, busy } = useApp();
-  return (
-    <div>
-      <h1 className="mt-4 text-3xl font-extrabold">People</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Anyone with an @signaturestaff.com.au address can sign in and starts as a tester. Jack, Stacey and Lorena start as admin and sender.
-        {backend === "browser" ? " (Demo: changes here aren't saved.)" : ""}
-      </p>
-      {!people.length && (
-        <div className="mt-4">
-          <Empty>Nobody has signed in yet.</Empty>
-        </div>
-      )}
-      <ul className="mt-4 space-y-2">
-        {people.map((p) => (
-          <li key={p.user_id} className="rounded-lg border bg-card p-3">
-            <div className="font-medium">
-              {p.name}
-              {p.user_id === user.id ? " (you)" : ""}
-            </div>
-            {p.email && <div className="text-sm text-muted-foreground">{p.email}</div>}
-            <div className="mt-2 flex flex-wrap gap-4">
-              {ROLES.map((r) => {
-                const has = p.roles.includes(r.role);
-                const lockOwnAdmin = r.role === "admin" && p.user_id === user.id && has;
-                return (
-                  <label key={r.role} className="flex min-h-11 items-center gap-2 text-sm" title={r.help}>
+      <div className="mt-6">
+        <h1 className="text-2xl font-extrabold">People</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Everyone who signs in with a @signaturestaff.com.au address gets recruiter access. Admins can also manage this page and settings.
+        </p>
+        {problem && (
+          <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            {problem}
+          </p>
+        )}
+        <ul className="mt-4 grid gap-3">
+          {people.map((p) => (
+            <li key={p.id} className="rounded-lg border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold">{p.name}</span>
+                  {p.id === user.id && <span className="ml-2 text-sm text-muted-foreground">(you)</span>}
+                  <p className="text-sm text-muted-foreground">{p.email}</p>
+                </div>
+                <div className="flex gap-1">
+                  {p.roles.map((r) => (
+                    <Chip key={r} tone={r === "admin" ? "info" : "plain"}>
+                      {r}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                {ALL_ROLES.map((r) => (
+                  <label key={r.id} className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       className="h-5 w-5"
-                      checked={has}
-                      disabled={busy || lockOwnAdmin || backend === "browser"}
-                      onChange={(e) =>
-                        void setPersonRoles(p.user_id, e.target.checked ? [...p.roles, r.role] : p.roles.filter((x) => x !== r.role))
-                      }
-                      aria-label={`${r.label} for ${p.name}`}
+                      checked={p.roles.includes(r.id)}
+                      onChange={(e) => void toggle(p.id, r.id, e.target.checked)}
                     />
                     {r.label}
                   </label>
-                );
-              })}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-xs text-muted-foreground">You can't remove your own admin role; ask another admin.</p>
-    </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </AdminOnly>
   );
 }

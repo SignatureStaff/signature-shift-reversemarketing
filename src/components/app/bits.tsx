@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { scrub } from "@/lib/domain/roles";
 
 export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(scrub(text));
+    await navigator.clipboard.writeText(text);
     return true;
   } catch {
     try {
       const ta = document.createElement("textarea");
-      ta.value = scrub(text);
+      ta.value = text;
       document.body.appendChild(ta);
       ta.select();
       const ok = document.execCommand("copy");

@@ -12,7 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AppProvider } from "../lib/app/context";
+import { AuthProvider } from "../lib/auth";
 import { Shell } from "../components/app/Shell";
 
 function NotFoundComponent() {
@@ -80,8 +80,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Shift Matcher" },
-      { name: "description", content: "Signature Staff internal shift filling tool" },
+      { title: "Signature Reverse Marketing" },
+      { name: "description", content: "Signature Staff internal tool for marketing screened candidates to employers" },
       { name: "robots", content: "noindex, nofollow" },
       { name: "theme-color", content: "#0a1f44" },
     ],
@@ -135,11 +135,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppProvider>
+      <AuthProvider>
         <Shell>
           <Outlet />
         </Shell>
-      </AppProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
