@@ -49,13 +49,6 @@ export function SettingsScreen() {
           )}
         </section>
 
-        <section className="mt-8">
-          <h2 className="text-xl font-bold">Adzuna job search</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Advertised roles are searched through Adzuna (Australia). The App ID and App Key are stored as backend
-            secrets — if searches say Adzuna isn't connected, ask Jack to add them in the project settings.
-          </p>
-        </section>
       </div>
     </AdminOnly>
   );

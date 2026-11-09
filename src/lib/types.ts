@@ -76,7 +76,6 @@ export interface EmployerRow {
   id: string;
   name: string;
   source: string;
-  adzuna_job_id: string | null;
   job_title: string | null;
   location: string | null;
   ad_url: string | null;

@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { draftOutreachEmail } from "./ai.server";
-import { asProfileData, type ProfileData, type MatchStatus, MATCH_STATUSES } from "./employers.shared";
+import { type MatchStatus, MATCH_STATUSES } from "./employers.shared";
 
 export const addPastedEmployers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
