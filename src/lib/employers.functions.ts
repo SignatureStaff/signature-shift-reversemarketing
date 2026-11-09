@@ -1,52 +1,36 @@
-// Employer matching (Adzuna + manual), outreach drafts and status tracking.
+// Employer suggestions (manual + pasted from Claude), outreach drafts and status tracking.
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { searchAdzuna } from "./adzuna.server";
 import { draftOutreachEmail } from "./ai.server";
-import { groupByEmployer } from "./fit";
-import { asProfileData, type ProfileData, type MatchStatus, MATCH_STATUSES } from "./employers.shared";
+import { type MatchStatus, MATCH_STATUSES } from "./employers.shared";
 
-export const searchEmployers = createServerFn({ method: "POST" })
+export const addPastedEmployers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { candidateId: string }) => input)
+  .inputValidator((input: { candidateId: string; rows: { name: string; link: string; reason: string }[] }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: profile } = await supabase.from("candidate_profiles").select("*").eq("candidate_id", data.candidateId).single();
-    if (!profile) throw new Error("Analyse a resume first.");
-    const details: ProfileData = asProfileData(profile.edited ?? profile.extracted);
-
-    const jobs = await searchAdzuna(details.target_titles, details.locations);
-    const grouped = groupByEmployer(jobs, details).slice(0, 20);
-
-    const { data: existing } = await supabase.from("matches").select("employer_id").eq("candidate_id", data.candidateId);
-    const existingIds = new Set((existing ?? []).map((m) => m.employer_id));
-
     let added = 0;
-    for (const g of grouped) {
+    for (const row of data.rows.slice(0, 50)) {
+      const name = row.name.trim().slice(0, 200);
+      if (!name) continue;
+      const link = /^https?:\/\//i.test(row.link.trim()) ? row.link.trim().slice(0, 1000) : null;
+      const reason = row.reason.trim().slice(0, 500);
       const { data: employer, error } = await supabase
         .from("employers")
-        .insert({
-          name: g.company,
-          source: "adzuna",
-          adzuna_job_id: g.job.id,
-          job_title: g.job.title,
-          location: g.job.location,
-          ad_url: g.job.url,
-          created_by: userId,
-        })
+        .insert({ name, source: "claude", ad_url: link, notes: reason || null, created_by: userId })
         .select("id")
         .single();
-      if (error || !employer || existingIds.has(employer.id)) continue;
+      if (error || !employer) continue;
       const { error: mErr } = await supabase.from("matches").insert({
         candidate_id: data.candidateId,
         employer_id: employer.id,
-        fit_score: g.score,
-        fit_reason: g.reason,
+        fit_score: null,
+        fit_reason: reason ? `Suggested by Claude: ${reason}` : "Suggested by Claude",
         status: "drafted",
       });
       if (!mErr) added += 1;
     }
-    return { found: grouped.length, added };
+    return { added };
   });
 
 export const addManualEmployer = createServerFn({ method: "POST" })

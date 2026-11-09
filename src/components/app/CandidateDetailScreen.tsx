@@ -8,7 +8,7 @@ import {
   setLinkActive,
 } from "@/lib/candidates.functions";
 import {
-  searchEmployers,
+  addPastedEmployers,
   addManualEmployer,
   updateMatchStatus,
   generateOutreach,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/employers.functions";
 import { MATCH_STATUSES, type ProfileData, type MatchStatus } from "@/lib/types";
 import { formatDate, formatTime } from "@/lib/domain/time";
+import { buildClaudePrompt, claudeUrl, CLAUDE_URL_LIMIT, parseEmployerLines } from "@/lib/claudePrompt";
 import { btn, btnPrimary, input, Chip, CopyButton, Empty, Section } from "./bits";
 
 function ListEditor({ label, values, onChange }: { label: string; values: string[]; onChange: (v: string[]) => void }) {
@@ -53,6 +54,8 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [manual, setManual] = useState({ name: "", jobTitle: "", location: "", adUrl: "", notes: "" });
+  const [pasted, setPasted] = useState("");
+  const [skip, setSkip] = useState<Set<number>>(new Set());
   const [draftEdits, setDraftEdits] = useState<Record<string, { subject: string; body: string }>>({});
 
   useEffect(() => {
@@ -192,11 +195,95 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
       </Section>
 
       <Section title="Employers" count={matches.length} id="employers">
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={btnPrimary} disabled={busy !== null} onClick={() => void act("search", () => searchEmployers({ data: { candidateId } }).then((r) => setNotice(`Found ${r.found} employers, added ${r.added} new.`)), "Search finished.")}>
-            {busy === "search" ? "Searching Adzuna…" : "Search advertised roles (Adzuna)"}
-          </button>
-        </div>
+        {(() => {
+          const prompt = buildClaudePrompt({ firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] } });
+          const url = claudeUrl(prompt);
+          return (
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Opens Claude in a new tab with a research prompt (first name and profile details only). Press send, then paste the list it gives you below.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {url.length <= CLAUDE_URL_LIMIT && (
+                  <a href={url} target="_blank" rel="noreferrer" className={btnPrimary}>
+                    Find employers with Claude
+                  </a>
+                )}
+                <CopyButton text={prompt} label="Copy prompt" />
+              </div>
+            </div>
+          );
+        })()}
+
+        {(() => {
+          const rows = parseEmployerLines(pasted);
+          const chosen = rows.filter((_, i) => !skip.has(i));
+          return (
+            <div className="mt-4 rounded-md border p-3">
+              <label className="grid gap-1 text-sm">
+                <span className="font-semibold">Paste employers</span>
+                <textarea
+                  className={`${input} min-h-28 py-2`}
+                  placeholder="Employer name | website or job ad link | one-line reason"
+                  value={pasted}
+                  onChange={(e) => {
+                    setPasted(e.target.value);
+                    setSkip(new Set());
+                  }}
+                />
+              </label>
+              {rows.length > 0 && (
+                <>
+                  <ul className="mt-3 grid gap-2">
+                    {rows.map((r, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          aria-label={`Keep ${r.name}`}
+                          checked={!skip.has(i)}
+                          onChange={() => {
+                            const next = new Set(skip);
+                            if (next.has(i)) next.delete(i);
+                            else next.add(i);
+                            setSkip(next);
+                          }}
+                        />
+                        <span>
+                          <strong>{r.name}</strong>
+                          {/^existing client/i.test(r.reason) && <> <Chip tone="good">Existing client</Chip></>}
+                          {r.link && <span className="block break-all text-muted-foreground">{r.link}</span>}
+                          {r.reason && <span className="block text-muted-foreground">{r.reason}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={btn}
+                      disabled={busy !== null || chosen.length === 0}
+                      onClick={() =>
+                        void act("paste", () =>
+                          addPastedEmployers({ data: { candidateId, rows: chosen } }).then((r) => {
+                            setPasted("");
+                            setSkip(new Set());
+                            setNotice(`Added ${r.added} employer${r.added === 1 ? "" : "s"}.`);
+                          }),
+                        )
+                      }
+                    >
+                      {busy === "paste" ? "Adding…" : `Add ${chosen.length} kept employer${chosen.length === 1 ? "" : "s"}`}
+                    </button>
+                    <button type="button" className={btn} onClick={() => { setPasted(""); setSkip(new Set()); }}>
+                      Discard all
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         <details className="mt-4 rounded-md border p-3">
           <summary className="cursor-pointer text-sm font-semibold">Add an employer manually</summary>
@@ -224,7 +311,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
 
         {matches.length === 0 ? (
           <div className="mt-3">
-            <Empty>No employers yet. Search advertised roles or add one manually.</Empty>
+            <Empty>No employers yet. Find some with Claude, or add one manually.</Empty>
           </div>
         ) : (
           <ul className="mt-3 grid gap-3">

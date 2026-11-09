@@ -7,7 +7,6 @@
 - [x] 6. Outreach email drafts (AI, copy-ready) + status tracking
 - [x] 7. Settings page (signature block)
 - [x] 8. Verify: build clean, tests pass, sign-in + public page render
-- [ ] 9. Drop Adzuna entirely (code, settings, secret prompts)
-- [ ] 10. Employer search via Claude API web search (ANTHROPIC_API_KEY secret, max_uses setting, blocked seek.com.au, cost estimate in UI, recruiter picks suggestions)
-- [ ] 11. Check old Signature Staff adapter for a client-listing capability; report what's possible/missing
-- [ ] 12. Re-verify: typecheck, tests, build log
+- [x] 9. Drop Adzuna entirely (code, settings, secret prompts)
+- [x] 10. Built-in AI search off (no ANTHROPIC_API_KEY needed); "Find employers with Claude" link + Copy prompt + Paste employers box
+- [ ] 11. Check old Signature Staff adapter for client listing (now handled via Claude's Z Rec Portal connector in the prompt)

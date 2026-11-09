@@ -70,3 +70,24 @@ describe("employer fit scoring", () => {
     expect(oaks?.job.title).toBe("Chef de Partie");
   });
 });
+
+import { buildClaudePrompt, parseEmployerLines } from "@/lib/claudePrompt";
+
+describe("Claude employer prompt", () => {
+  it("uses only first name and profile details", () => {
+    const p = buildClaudePrompt({ firstName: "Sam", profile });
+    expect(p).toContain("Candidate: Sam");
+    expect(p).toContain("Chef de Partie");
+    expect(p).toContain("Employer name | website or job ad link | one-line reason");
+    expect(p).toContain("Existing client");
+  });
+
+  it("parses pasted lines, skipping blanks and tolerating missing fields", () => {
+    const rows = parseEmployerLines("Oaks Resort | https://oaks.com | Hiring chefs\n\nSheraton\nCrystalbrook | Existing client, hires often");
+    expect(rows).toEqual([
+      { name: "Oaks Resort", link: "https://oaks.com", reason: "Hiring chefs" },
+      { name: "Sheraton", link: "", reason: "" },
+      { name: "Crystalbrook", link: "", reason: "Existing client, hires often" },
+    ]);
+  });
+});
