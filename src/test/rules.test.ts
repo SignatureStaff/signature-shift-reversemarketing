@@ -71,7 +71,7 @@ describe("employer fit scoring", () => {
   });
 });
 
-import { buildClaudePrompt, parseEmployerLines } from "@/lib/claudePrompt";
+import { buildChatGptPrompt, buildClaudePrompt, chatgptUrl, parseEmployerLines } from "@/lib/claudePrompt";
 
 describe("Claude employer prompt", () => {
   it("uses only first name and profile details", () => {
@@ -80,6 +80,17 @@ describe("Claude employer prompt", () => {
     expect(p).toContain("Chef de Partie");
     expect(p).toContain("Employer name | website or job ad link | one-line reason");
     expect(p).toContain("Existing client");
+  });
+
+  it("drops the existing-client step for ChatGPT but keeps the reply format", () => {
+    const p = buildChatGptPrompt({ firstName: "Sam", profile });
+    expect(p).not.toContain("Existing client");
+    expect(p).not.toContain("Z Rec");
+    expect(p).toContain("Candidate: Sam");
+    expect(p).toContain("Employer name | website or job ad link | one-line reason");
+    expect(p).toContain("1. Search the web");
+    expect(p).toContain("2. Reply with a plain list");
+    expect(chatgptUrl(p)).toBe(`https://chatgpt.com/?q=${encodeURIComponent(p)}`);
   });
 
   it("parses pasted lines, skipping blanks and tolerating missing fields", () => {
