@@ -16,7 +16,7 @@ import {
 } from "@/lib/employers.functions";
 import { MATCH_STATUSES, type ProfileData, type MatchStatus } from "@/lib/types";
 import { formatDate, formatTime } from "@/lib/domain/time";
-import { buildClaudePrompt, claudeUrl, CLAUDE_URL_LIMIT, parseEmployerLines } from "@/lib/claudePrompt";
+import { buildChatGptPrompt, buildClaudePrompt, chatgptUrl, claudeUrl, AI_URL_LIMIT, parseEmployerLines } from "@/lib/claudePrompt";
 import { btn, btnPrimary, input, Chip, CopyButton, Empty, Section } from "./bits";
 
 function ListEditor({ label, values, onChange }: { label: string; values: string[]; onChange: (v: string[]) => void }) {
@@ -197,19 +197,26 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
       <Section title="Employers" count={matches.length} id="employers">
         {(() => {
           const prompt = buildClaudePrompt({ firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] } });
+          const gptPrompt = buildChatGptPrompt({ firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] } });
           const url = claudeUrl(prompt);
+          const gptUrl = chatgptUrl(gptPrompt);
           return (
             <div>
               <p className="text-sm text-muted-foreground">
-                Opens Claude in a new tab with a research prompt (first name and profile details only). Press send, then paste the list it gives you below.
+                Opens your AI in a new tab with a research prompt (first name and profile details only). Use a work account with chat training turned off. Send it, then paste the list below.
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                {url.length <= CLAUDE_URL_LIMIT && (
+                {url.length <= AI_URL_LIMIT && (
                   <a href={url} target="_blank" rel="noreferrer" className={btnPrimary}>
                     Find employers with Claude
                   </a>
                 )}
-                <CopyButton text={prompt} label="Copy prompt" />
+                {gptUrl.length <= AI_URL_LIMIT && (
+                  <a href={gptUrl} target="_blank" rel="noreferrer" className={btn}>
+                    Open in ChatGPT
+                  </a>
+                )}
+                <CopyButton text={prompt} label="Copy prompt (any AI)" />
               </div>
             </div>
           );
