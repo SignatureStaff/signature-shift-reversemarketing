@@ -1,18 +1,30 @@
-// Builds the "Find employers with Claude" research prompt and parses the
-// employer list the recruiter pastes back. Anonymised input only: first name
-// plus profile details — never surname, contact details, referees or resume text.
+// Builds the employer research prompt used by the "Find employers with Claude"
+// and "Open in ChatGPT" buttons, and parses the employer list the recruiter
+// pastes back. Anonymised input only: first name plus profile details — never
+// surname, contact details, referees or resume text.
 import type { ProfileData } from "./types";
 
-export const CLAUDE_URL_LIMIT = 6000;
+/** Longest encoded prompt URL we will turn into a clickable link. */
+export const AI_URL_LIMIT = 6000;
 
 export interface PromptInput {
   firstName: string;
   profile: Pick<ProfileData, "target_titles" | "skills" | "locations" | "industries">;
 }
 
-export function buildClaudePrompt({ firstName, profile }: PromptInput): string {
+function buildPrompt({ firstName, profile, includeExistingClients }: PromptInput & { includeExistingClients: boolean }): string {
   const list = (v: string[], fallback: string) => (v.filter(Boolean).length ? v.filter(Boolean).join(", ") : fallback);
   const area = list(profile.locations, "Far North Queensland");
+  const steps = [
+    `Search the web for employers in ${area} likely to hire for these roles — both businesses currently advertising similar roles and businesses that commonly hire this type of role.`,
+  ];
+  if (includeExistingClients) {
+    steps.push('If the Z Rec Portal connector is available, also check Signature Staff\'s existing clients and mark any matches by starting the reason with "Existing client".');
+  }
+  steps.push(`Reply with a plain list, one employer per line, in exactly this format:
+Employer name | website or job ad link | one-line reason
+No other text in the list block.`);
+  const numbered = steps.map((s, i) => `${i + 1}. ${s}`).join("\n");
   return `I'm a recruiter at Signature Staff, a Cairns recruitment agency. Help me find employers to approach about a screened candidate.
 
 Candidate: ${firstName || "the candidate"}
@@ -22,15 +34,25 @@ Preferred locations: ${area}
 Industries: ${list(profile.industries, "any")}
 
 Please:
-1. Search the web for employers in ${area} likely to hire for these roles — both businesses currently advertising similar roles and businesses that commonly hire this type of role.
-2. If the Z Rec Portal connector is available, also check Signature Staff's existing clients and mark any matches by starting the reason with "Existing client".
-3. Reply with a plain list, one employer per line, in exactly this format:
-Employer name | website or job ad link | one-line reason
-No other text in the list block.`;
+${numbered}`;
+}
+
+/** Claude version — includes the Z Rec Portal existing-client check. */
+export function buildClaudePrompt(input: PromptInput): string {
+  return buildPrompt({ ...input, includeExistingClients: true });
+}
+
+/** ChatGPT version — no Z Rec Portal step, ChatGPT has no such connection. */
+export function buildChatGptPrompt(input: PromptInput): string {
+  return buildPrompt({ ...input, includeExistingClients: false });
 }
 
 export function claudeUrl(prompt: string): string {
   return `https://claude.ai/new?q=${encodeURIComponent(prompt)}`;
+}
+
+export function chatgptUrl(prompt: string): string {
+  return `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
 }
 
 export interface PastedEmployer {
