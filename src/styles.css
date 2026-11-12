@@ -169,3 +169,28 @@
     font-weight: 800;
   }
 }
+
+/* Public candidate profile: clean A4 one-pager when printed. */
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+  .profile-page {
+    min-height: 0;
+    background: var(--card);
+  }
+  .profile-hero {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .profile-page button,
+  .profile-page a[href^="mailto"] {
+    display: none !important;
+  }
+  .profile-card {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid var(--border);
+  }
+}
