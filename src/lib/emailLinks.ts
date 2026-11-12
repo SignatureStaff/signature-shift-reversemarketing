@@ -3,7 +3,7 @@
 export const OUTLOOK_URL_LIMIT = 1800;
 
 export interface DraftLinkInput {
-  to?: string | null;
+  to?: string | null | undefined;
   subject: string;
   body: string;
 }
