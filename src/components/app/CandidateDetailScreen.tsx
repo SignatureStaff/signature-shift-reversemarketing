@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { OpenDraftButtons } from "./OpenDraftButtons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCandidateDetail,
@@ -388,6 +389,11 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                         >
                           Save edits
                         </button>
+                        <OpenDraftButtons
+                          to={null}
+                          subject={draftEdits[m.draft.id]?.subject ?? m.draft.subject ?? ""}
+                          body={(draftEdits[m.draft.id]?.body ?? m.draft.body ?? "").replaceAll("/p/", `${window.location.origin}/p/`)}
+                        />
                       </div>
                     </div>
                   ) : (

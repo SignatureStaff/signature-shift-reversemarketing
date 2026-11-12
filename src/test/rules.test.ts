@@ -102,3 +102,35 @@ describe("Claude employer prompt", () => {
     ]);
   });
 });
+
+import { mailtoLink, outlookComposeLink, OUTLOOK_URL_LIMIT } from "@/lib/emailLinks";
+import { buildChatGptPrompt as _gpt, buildClaudePrompt as _claude } from "@/lib/claudePrompt";
+
+describe("open-draft links", () => {
+  it("encodes subject and body, keeping line breaks as %0A", () => {
+    const { url, bodyOmitted } = outlookComposeLink({ to: "jo@cafe.com.au", subject: "Chef & cook?", body: "Hi\nThere" });
+    expect(bodyOmitted).toBe(false);
+    expect(url).toBe("https://outlook.office.com/mail/deeplink/compose?to=jo%40cafe.com.au&subject=Chef%20%26%20cook%3F&body=Hi%0AThere");
+  });
+  it("leaves 'to' blank when the lead has no email", () => {
+    expect(outlookComposeLink({ to: null, subject: "S", body: "B" }).url).toContain("compose?to=&subject=S");
+    expect(mailtoLink({ to: "", subject: "S", body: "B" }).url).toBe("mailto:?subject=S&body=B");
+  });
+  it("drops the body but keeps the subject when the link would exceed ~1,800 chars", () => {
+    const r = outlookComposeLink({ to: null, subject: "Intro", body: "x".repeat(2000) });
+    expect(r.bodyOmitted).toBe(true);
+    expect(r.url).not.toContain("body=");
+    expect(r.url).toContain("subject=Intro");
+    expect(r.url.length).toBeLessThanOrEqual(OUTLOOK_URL_LIMIT);
+  });
+});
+
+describe("Exa instruction", () => {
+  it("opens both prompts with the Exa instruction and keeps the reply format", () => {
+    for (const p of [_claude, _gpt]) {
+      const text = p({ firstName: "Sam", profile: { target_titles: ["Chef"], skills: [], locations: ["Cairns"], industries: [] } });
+      expect(text.startsWith("If you have the Exa search tool connected")).toBe(true);
+      expect(text).toContain("Employer name | website or job ad link | one-line reason");
+    }
+  });
+});

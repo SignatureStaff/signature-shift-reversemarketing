@@ -25,7 +25,9 @@ function buildPrompt({ firstName, profile, includeExistingClients }: PromptInput
 Employer name | website or job ad link | one-line reason
 No other text in the list block.`);
   const numbered = steps.map((s, i) => `${i + 1}. ${s}`).join("\n");
-  return `I'm a recruiter at Signature Staff, a Cairns recruitment agency. Help me find employers to approach about a screened candidate.
+  return `If you have the Exa search tool connected, use Exa first for finding employers, job ads and company details, then use normal web search to fill gaps or check anything recent. For every suggestion, include the source URL.
+
+I'm a recruiter at Signature Staff, a Cairns recruitment agency. Help me find employers to approach about a screened candidate.
 
 Candidate: ${firstName || "the candidate"}
 Target roles: ${list(profile.target_titles, "not specified")}
