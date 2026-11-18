@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { OpenDraftButtons } from "./OpenDraftButtons";
+import { CandidateRegistrationSections } from "./CandidateRegistrationSections";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCandidateDetail,
@@ -116,6 +117,8 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
         </p>
       )}
 
+      {candidate.source === "self_registered" && <CandidateRegistrationSections candidateId={candidateId} onAnalysed={value => { setHeadline(value); setNotice("CV and questionnaire analysed — review the profile before approval."); void reload(); }} />}
+
       <Section title="Profile" id="profile">
         {profile && edited && (
           <div className="grid gap-3">
@@ -181,10 +184,11 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
             <button
               type="button"
               className={btnPrimary}
-              disabled={busy !== null}
+              disabled={busy !== null || !edited}
               onClick={() =>
                 void act("publish", async () => {
-                  await saveProfile({ data: { candidateId, edited: edited!, summary } });
+                  if (!edited) throw new Error("Analyse the CV and review the profile first.");
+                  await saveProfile({ data: { candidateId, edited, summary } });
                   await publishProfile({ data: { candidateId, headline } });
                 }, "Profile approved — the link is live.")
               }
@@ -197,8 +201,9 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
 
       <Section title="Employers" count={matches.length} id="employers">
         {(() => {
-          const prompt = buildClaudePrompt({ firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] } });
-          const gptPrompt = buildChatGptPrompt({ firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] } });
+          const promptInput = { firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] }, dreamCompanies: data.dreamCompanies, blockedCompanies: data.blockedCompanies };
+          const prompt = buildClaudePrompt(promptInput);
+          const gptPrompt = buildChatGptPrompt(promptInput);
           const url = claudeUrl(prompt);
           const gptUrl = chatgptUrl(gptPrompt);
           return (
@@ -333,6 +338,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                       aria-label={`Status for ${m.employer?.name ?? "employer"}`}
                       className="min-h-10 rounded-md border border-input bg-background px-2 text-sm"
                       value={m.status}
+                      disabled={Boolean(m.blocked)}
                       onChange={(e) => void act(`status-${m.id}`, () => updateMatchStatus({ data: { matchId: m.id, status: e.target.value as MatchStatus } }))}
                     >
                       {MATCH_STATUSES.map((s) => (
@@ -346,6 +352,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                 <p className="mt-1 text-sm text-muted-foreground">
                   {[m.employer?.job_title, m.employer?.location, m.fit_reason].filter(Boolean).join(" · ")}
                 </p>
+                {m.blocked && <p role="alert" className="mt-2 text-sm font-semibold text-destructive">Do not contact — this employer matches “{m.blocked}” in the candidate's exclusions. Outreach is blocked.</p>}
                 {m.employer?.ad_url && (
                   <a href={m.employer.ad_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-brand-navy underline dark:text-brand-sky">
                     View the ad
@@ -358,7 +365,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                   </p>
                 )}
 
-                <div className="mt-3 border-t pt-3">
+                {!m.blocked && <div className="mt-3 border-t pt-3">
                   {m.draft ? (
                     <div className="grid gap-2">
                       <input
@@ -407,7 +414,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                       {busy === `draft-${m.id}` ? "Drafting…" : "Draft outreach email"}
                     </button>
                   )}
-                </div>
+                </div>}
               </li>
             ))}
           </ul>

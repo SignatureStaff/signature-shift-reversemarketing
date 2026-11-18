@@ -23,6 +23,12 @@
   --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Native progress bars need explicit themed tracks in WebKit and Firefox. */
+.registration-progress { appearance: none; border: 0; background: var(--border); border-radius: 4px; overflow: hidden; }
+.registration-progress::-webkit-progress-bar { background: var(--border); }
+.registration-progress::-webkit-progress-value { background: var(--primary); }
+.registration-progress::-moz-progress-bar { background: var(--primary); }
+
 @theme inline {
   --color-brand-navy: var(--brand-navy);
   --color-brand-sky: var(--brand-sky);

@@ -10,9 +10,11 @@ export const AI_URL_LIMIT = 6000;
 export interface PromptInput {
   firstName: string;
   profile: Pick<ProfileData, "target_titles" | "skills" | "locations" | "industries">;
+  dreamCompanies?: string[];
+  blockedCompanies?: string[];
 }
 
-function buildPrompt({ firstName, profile, includeExistingClients }: PromptInput & { includeExistingClients: boolean }): string {
+function buildPrompt({ firstName, profile, dreamCompanies = [], blockedCompanies = [], includeExistingClients }: PromptInput & { includeExistingClients: boolean }): string {
   const list = (v: string[], fallback: string) => (v.filter(Boolean).length ? v.filter(Boolean).join(", ") : fallback);
   const area = list(profile.locations, "Far North Queensland");
   const steps = [
@@ -34,6 +36,7 @@ Target roles: ${list(profile.target_titles, "not specified")}
 Key skills: ${list(profile.skills.slice(0, 8), "not specified")}
 Preferred locations: ${area}
 Industries: ${list(profile.industries, "any")}
+${dreamCompanies.length ? `\nDream companies to prioritise: ${dreamCompanies.join(", ")}` : ""}${blockedCompanies.length ? `\nDo not contact or suggest these companies (including trading-name/Pty Ltd variations): ${blockedCompanies.join(", ")}` : ""}
 
 Please:
 ${numbered}`;

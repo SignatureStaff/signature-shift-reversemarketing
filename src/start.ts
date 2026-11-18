@@ -1,4 +1,5 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
+import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
@@ -25,7 +26,15 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+const registrationFraming = createMiddleware().server(async ({ next }) => {
+  if (new URL(getRequest().url).pathname === "/register") {
+    setResponseHeader("Content-Security-Policy", "frame-ancestors 'self' https://signaturestaff.com.au https://www.signaturestaff.com.au https://*.lovable.app https://lovable.dev");
+    setResponseHeader("Permissions-Policy", "camera=(self), microphone=(self)");
+  }
+  return next();
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, registrationFraming],
 }));

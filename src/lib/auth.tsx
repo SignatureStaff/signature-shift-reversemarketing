@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   // The public candidate profile page works without sign-in.
-  if (pathname.startsWith("/p/")) return <>{children}</>;
+  if (pathname.startsWith("/p/") || pathname === "/register") return <>{children}</>;
 
   if (session === undefined || (session && me === undefined)) {
     return <p className="p-6 text-muted-foreground">Loading…</p>;

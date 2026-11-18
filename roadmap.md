@@ -13,10 +13,13 @@
 
 ## Phase 1 — Candidate self-service registration
 
-- [ ] Public nine-step registration, session progress, camera recordings and private uploads
-- [ ] Versioned consent wording, privacy link and registration sharing in Settings
-- [ ] Additive registration schema, restricted file access and server-only anonymous submission
-- [ ] Recruiter registration filter, answers/videos/documents/consent and combined CV analysis
-- [ ] Enforce do-not-contact companies and extend employer research prompts
-- [ ] Confirm custom spam-limit trade-off, then implement and test it
-- [ ] Verify existing tests and build; verify database-dependent flows after draft acceptance
+- [x] Public nine-step registration, session progress, camera recordings and private uploads implemented
+- [x] Versioned consent wording, privacy link and registration sharing in Settings implemented
+- [x] Additive registration schema staged; restricted file access and server-only anonymous submission implemented
+- [x] Recruiter registration filter, answers/videos/documents/consent and combined CV analysis implemented
+- [x] Enforce do-not-contact companies and extend employer research prompts
+- [x] Custom spam-limit trade-off approved; five attempts/IP/hour implemented and isolated database tests passed
+- [x] Existing tests, new rule tests and isolated migration tests passed; public desktop/mobile locked state checked
+- [ ] Verify full registration, recording/upload and recruiter review after accepting draft database additions
+- [ ] Verify recruiter pages with an invited account: requesting user's account currently shows “No access yet”
+- [ ] Verify iframe and camera permissions on hosted Signature Staff website after acceptance

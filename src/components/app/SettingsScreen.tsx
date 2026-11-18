@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getSettings, saveSetting } from "@/lib/employers.functions";
 import { AdminOnly } from "./Shell";
 import { btn, input } from "./bits";
+import { RegistrationSettings } from "./RegistrationSettings";
 
 export function SettingsScreen() {
   const [signature, setSignature] = useState("");
@@ -16,7 +17,7 @@ export function SettingsScreen() {
 
   return (
     <AdminOnly>
-      <div className="mt-6 max-w-md">
+      <div className="mt-6 max-w-2xl">
         <h1 className="text-2xl font-extrabold">Settings</h1>
 
         <section className="mt-6">
@@ -48,6 +49,8 @@ export function SettingsScreen() {
             </p>
           )}
         </section>
+
+        <RegistrationSettings />
 
       </div>
     </AdminOnly>

@@ -24,5 +24,10 @@ export async function extractResumeText(file: File): Promise<string> {
     return result.value.trim();
   }
 
-  throw new Error("Upload a PDF or DOCX file.");
+  if (name.endsWith(".doc")) {
+    const { extractLegacyWord } = await import("./word-text");
+    return extractLegacyWord(buf);
+  }
+
+  throw new Error("Upload a PDF or Word file.");
 }

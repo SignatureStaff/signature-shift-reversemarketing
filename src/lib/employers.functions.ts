@@ -3,13 +3,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { draftOutreachEmail } from "./ai.server";
 import { type MatchStatus, MATCH_STATUSES } from "./employers.shared";
+import { checkEmployerExclusion } from "./employer-exclusions.server";
+import { z } from "zod";
 
 export const addPastedEmployers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { candidateId: string; rows: { name: string; link: string; reason: string }[] }) => input)
+  .inputValidator((input: unknown) => z.object({ candidateId: z.string().uuid(), rows: z.array(z.object({ name: z.string().trim().min(1).max(200), link: z.string().max(1000), reason: z.string().max(500) })).max(50) }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     let added = 0;
+    // Validate the entire selection before writing any rows.
+    for (const row of data.rows) await checkEmployerExclusion(supabase, data.candidateId, row.name);
     for (const row of data.rows.slice(0, 50)) {
       const name = row.name.trim().slice(0, 200);
       if (!name) continue;
@@ -36,11 +40,12 @@ export const addPastedEmployers = createServerFn({ method: "POST" })
 export const addManualEmployer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { candidateId: string; name: string; jobTitle: string; location: string; adUrl: string; notes: string }) => input,
+    (input: unknown) => z.object({ candidateId: z.string().uuid(), name: z.string().trim().min(1).max(200), jobTitle: z.string().max(200), location: z.string().max(200), adUrl: z.string().max(1000).refine(v => !v || /^https?:\/\//i.test(v), "Use an HTTP or HTTPS link."), notes: z.string().max(4000) }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     if (!data.name.trim()) throw new Error("Enter the employer's name.");
+    await checkEmployerExclusion(supabase, data.candidateId, data.name);
     const { data: employer, error } = await supabase
       .from("employers")
       .insert({
@@ -71,6 +76,11 @@ export const updateMatchStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!MATCH_STATUSES.includes(data.status)) throw new Error("Unknown status.");
     const { supabase, userId } = context;
+    const { data: match } = await supabase.from("matches").select("candidate_id,employer_id").eq("id", data.matchId).single();
+    if (!match) throw new Error("Match not found.");
+    const { data: employer } = await supabase.from("employers").select("name").eq("id", match.employer_id).single();
+    if (!employer) throw new Error("Employer not found.");
+    await checkEmployerExclusion(supabase, match.candidate_id, employer.name);
     const { data: me } = await supabase.from("app_users").select("name").eq("user_id", userId).single();
     const { error } = await supabase
       .from("matches")
@@ -93,6 +103,7 @@ export const generateOutreach = createServerFn({ method: "POST" })
       supabase.from("app_settings").select("value").eq("key", "email_signature").maybeSingle(),
     ]);
     if (!employer || !candidate) throw new Error("Match not found.");
+    await checkEmployerExclusion(supabase, match.candidate_id, employer.name);
     if (!link?.active) throw new Error("Publish the candidate's profile link first — the email links to it.");
 
     // The recruiter copies the email and sends it themselves; the link is
@@ -122,6 +133,13 @@ export const saveDraft = createServerFn({ method: "POST" })
   .inputValidator((input: { draftId: string; subject: string; body: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { data: draft } = await supabase.from("outreach_drafts").select("match_id").eq("id", data.draftId).single();
+    if (!draft) throw new Error("Draft not found.");
+    const { data: match } = await supabase.from("matches").select("candidate_id,employer_id").eq("id", draft.match_id).single();
+    if (!match) throw new Error("Match not found.");
+    const { data: employer } = await supabase.from("employers").select("name").eq("id", match.employer_id).single();
+    if (!employer) throw new Error("Employer not found.");
+    await checkEmployerExclusion(supabase, match.candidate_id, employer.name);
     const { data: me } = await supabase.from("app_users").select("name").eq("user_id", userId).single();
     const { error } = await supabase
       .from("outreach_drafts")

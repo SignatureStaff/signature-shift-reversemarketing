@@ -12,7 +12,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   // The public candidate profile page has its own minimal layout.
-  if (pathname.startsWith("/p/")) return <>{children}</>;
+  if (pathname.startsWith("/p/") || pathname === "/register") return <>{children}</>;
 
   return <AuthedShell>{children}</AuthedShell>;
 }

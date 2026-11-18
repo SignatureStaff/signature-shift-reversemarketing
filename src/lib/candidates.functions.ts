@@ -4,6 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { analyzeResume, generaliseProfile } from "./ai.server";
 import { buildPublicPayload, requireConsent } from "./fit";
 import { EMPTY_PROFILE, type ProfileData } from "./types";
+import { registrationDb } from "./registration-db.server";
+import { blockedCompany, companyLines } from "./registration.shared";
 
 function asProfile(v: unknown): ProfileData {
   const p = (v ?? {}) as Partial<ProfileData>;
@@ -89,13 +91,15 @@ export const getCandidateDetail = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const [{ data: candidate }, { data: profile }, { data: consent }, { data: link }, { data: matches }] = await Promise.all([
-      supabase.from("candidates").select("*").eq("id", data.id).maybeSingle(),
+    const [{ data: candidate }, { data: profile }, { data: consent }, { data: link }, { data: matches }, registrationResult] = await Promise.all([
+      registrationDb(supabase).from("candidates").select("*").eq("id", data.id).maybeSingle(),
       supabase.from("candidate_profiles").select("*").eq("candidate_id", data.id).maybeSingle(),
       supabase.from("candidate_consents").select("*").eq("candidate_id", data.id).order("confirmed_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("profile_links").select("*").eq("candidate_id", data.id).maybeSingle(),
       supabase.from("matches").select("*").eq("candidate_id", data.id).order("created_at", { ascending: false }),
+      registrationDb(supabase).from("candidate_registrations").select("answers").eq("candidate_id", data.id).maybeSingle(),
     ]);
+    if (registrationResult.error) throw new Error("Couldn't load the candidate's company exclusions.");
     if (!candidate) throw new Error("Candidate not found.");
 
     const employerIds = (matches ?? []).map((m) => m.employer_id);
@@ -110,10 +114,13 @@ export const getCandidateDetail = createServerFn({ method: "POST" })
       profile: profile ? { ...profile, edited: asProfile(profile.edited ?? profile.extracted) } : null,
       consent,
       link,
+      dreamCompanies: companyLines(registrationResult.data?.answers['dreamCompanies']),
+      blockedCompanies: companyLines(registrationResult.data?.answers['blockedCompanies']),
       matches: (matches ?? []).map((m) => ({
         ...m,
         employer: (employers ?? []).find((e) => e.id === m.employer_id) ?? null,
         draft: (drafts ?? []).find((d) => d.match_id === m.id) ?? null,
+        blocked: blockedCompany((employers ?? []).find(e => e.id === m.employer_id)?.name ?? "", companyLines(registrationResult.data?.answers['blockedCompanies'])) ?? null,
       })),
     };
   });
@@ -179,6 +186,9 @@ export const publishProfile = createServerFn({ method: "POST" })
       deactivated_at: null,
     });
     if (error) throw new Error("Couldn't publish the profile.");
+
+    const { error: statusError } = await registrationDb(supabase).from("candidates").update({ status: "active" }).eq("id", data.candidateId).eq("source", "self_registered");
+    if (statusError) throw new Error("The profile link was approved, but the candidate status couldn't be updated. Please try again.");
 
     await supabase
       .from("candidate_profiles")
