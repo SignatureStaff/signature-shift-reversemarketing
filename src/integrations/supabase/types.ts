@@ -192,6 +192,137 @@ export type Database = {
           },
         ]
       }
+      candidate_registration_consents: {
+        Row: {
+          accepted_at: string
+          candidate_id: string
+          ip: string | null
+          other_roles: boolean
+          text: string
+          typed_name: string
+          user_agent: string | null
+          version: number
+        }
+        Insert: {
+          accepted_at?: string
+          candidate_id: string
+          ip?: string | null
+          other_roles: boolean
+          text: string
+          typed_name: string
+          user_agent?: string | null
+          version: number
+        }
+        Update: {
+          accepted_at?: string
+          candidate_id?: string
+          ip?: string | null
+          other_roles?: boolean
+          text?: string
+          typed_name?: string
+          user_agent?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_registration_consents_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: true
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_registration_consents_version_fkey"
+            columns: ["version"]
+            isOneToOne: false
+            referencedRelation: "registration_consent_versions"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
+      candidate_registration_files: {
+        Row: {
+          bucket: string
+          candidate_id: string | null
+          duration: number | null
+          expiry: string | null
+          mime: string
+          name: string
+          path: string
+          size: number
+          slot: string
+          token_hash: string
+          type: string
+        }
+        Insert: {
+          bucket: string
+          candidate_id?: string | null
+          duration?: number | null
+          expiry?: string | null
+          mime: string
+          name: string
+          path: string
+          size: number
+          slot: string
+          token_hash: string
+          type: string
+        }
+        Update: {
+          bucket?: string
+          candidate_id?: string | null
+          duration?: number | null
+          expiry?: string | null
+          mime?: string
+          name?: string
+          path?: string
+          size?: number
+          slot?: string
+          token_hash?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_registration_files_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_registration_files_token_hash_fkey"
+            columns: ["token_hash"]
+            isOneToOne: false
+            referencedRelation: "registration_upload_sessions"
+            referencedColumns: ["token_hash"]
+          },
+        ]
+      }
+      candidate_registrations: {
+        Row: {
+          answers: Json
+          candidate_id: string
+          submitted_at: string
+        }
+        Insert: {
+          answers: Json
+          candidate_id: string
+          submitted_at?: string
+        }
+        Update: {
+          answers?: Json
+          candidate_id?: string
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_registrations_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: true
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candidates: {
         Row: {
           created_at: string
@@ -202,6 +333,7 @@ export type Database = {
           id: string
           phone: string | null
           resume_path: string | null
+          source: string
           status: string
           surname: string | null
         }
@@ -214,6 +346,7 @@ export type Database = {
           id?: string
           phone?: string | null
           resume_path?: string | null
+          source?: string
           status?: string
           surname?: string | null
         }
@@ -226,6 +359,7 @@ export type Database = {
           id?: string
           phone?: string | null
           resume_path?: string | null
+          source?: string
           status?: string
           surname?: string | null
         }
@@ -490,6 +624,96 @@ export type Database = {
           },
         ]
       }
+      registration_consent_versions: {
+        Row: {
+          created_at: string
+          privacy_url: string
+          text: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          privacy_url: string
+          text: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          privacy_url?: string
+          text?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      registration_submission_limits: {
+        Row: {
+          attempts: number
+          ip: string
+          window_started_at: string
+        }
+        Insert: {
+          attempts: number
+          ip: string
+          window_started_at: string
+        }
+        Update: {
+          attempts?: number
+          ip?: string
+          window_started_at?: string
+        }
+        Relationships: []
+      }
+      registration_upload_sessions: {
+        Row: {
+          accepted_at: string
+          candidate_id: string | null
+          consent_version: number
+          expires_at: string
+          ip: string
+          other_roles: boolean
+          token_hash: string
+          typed_name: string
+          user_agent: string | null
+        }
+        Insert: {
+          accepted_at?: string
+          candidate_id?: string | null
+          consent_version: number
+          expires_at?: string
+          ip: string
+          other_roles: boolean
+          token_hash: string
+          typed_name: string
+          user_agent?: string | null
+        }
+        Update: {
+          accepted_at?: string
+          candidate_id?: string | null
+          consent_version?: number
+          expires_at?: string
+          ip?: string
+          other_roles?: boolean
+          token_hash?: string
+          typed_name?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_upload_sessions_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registration_upload_sessions_consent_version_fkey"
+            columns: ["consent_version"]
+            isOneToOne: false
+            referencedRelation: "registration_consent_versions"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
       shifts: {
         Row: {
           classification_id: string
@@ -659,6 +883,26 @@ export type Database = {
     Functions: {
       is_admin: { Args: never; Returns: boolean }
       is_invited: { Args: never; Returns: boolean }
+      registration_normalise_company: { Args: { v: string }; Returns: string }
+      registration_save_consent: {
+        Args: { p_text: string; p_url: string }
+        Returns: number
+      }
+      registration_start: {
+        Args: {
+          p_agent: string
+          p_hash: string
+          p_ip: string
+          p_name: string
+          p_other: boolean
+          p_version: number
+        }
+        Returns: boolean
+      }
+      registration_submit: {
+        Args: { p_answers: Json; p_hash: string; p_slots: string[] }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

@@ -15,6 +15,13 @@
       "when": 1794022760941,
       "tag": "0001_resumes_bucket_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795408495451,
+      "tag": "0002_candidate_registration",
+      "breakpoints": true
     }
   ]
 }
