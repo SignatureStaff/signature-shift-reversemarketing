@@ -57,7 +57,7 @@ export const prepareRegistrationUpload = createServerFn({ method: "POST" })
     if (lookupError) throw new Error("Couldn't prepare the upload.");
     if (existing && existing.path !== path) throw new Error("A different file is already assigned to this upload slot. Start a new registration session to replace it.");
     if (existing && (existing.name !== data.file.name || existing.size !== data.file.size || existing.type !== data.file.type)) throw new Error("This file was already assigned. Return to Privacy and consent and start a new upload session to replace it.");
-    const { error } = await db.from("candidate_registration_files").upsert({ ...data.file, bucket, path, token_hash: hash, candidate_id: null }, { onConflict: "token_hash,slot", ignoreDuplicates: true });
+    const { error } = await db.from("candidate_registration_files").upsert({ slot: data.file.slot, name: data.file.name, mime: data.file.mime, size: data.file.size, type: data.file.type, ...(data.file.duration === undefined ? {} : { duration: data.file.duration }), ...(data.file.expiry === undefined ? {} : { expiry: data.file.expiry }), bucket, path, token_hash: hash, candidate_id: null }, { onConflict: "token_hash,slot", ignoreDuplicates: true });
     if (error) throw new Error("Couldn't prepare the upload.");
     const { data: uploaded } = await supabaseAdmin.storage.from(bucket).info(path);
     if (uploaded) return { bucket, path, uploadToken: null };
