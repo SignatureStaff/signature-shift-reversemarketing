@@ -76,7 +76,9 @@ export const submitRegistration = createServerFn({ method: "POST" })
     const { data: files, error } = await db.from("candidate_registration_files").select("*").eq("token_hash", hash).in("slot", data.files.map(f => f.slot));
     if (error || !files || files.length !== data.files.length) throw new Error("Some files are missing. Please upload them again.");
     for (const file of files) {
-      const validMetadata = fileSchema.safeParse(file);
+      // Database rows use null for blanks and may return numeric columns as strings.
+      const validMetadata = fileSchema.safeParse({ slot: file.slot, name: file.name, mime: file.mime, size: Number(file.size), type: file.type,
+        ...(file.duration == null ? {} : { duration: Number(file.duration) }), ...(file.expiry == null ? {} : { expiry: file.expiry }) });
       if (!validMetadata.success) throw new Error("An uploaded file has invalid metadata.");
       const { data: info, error: fileError } = await supabaseAdmin.storage.from(file.bucket).info(file.path);
       if (fileError || !info || info.size !== file.size) throw new Error(`Upload incomplete: ${file.name}. Please try again.`);
