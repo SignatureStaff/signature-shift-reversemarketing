@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/lib/auth";
+import { retentionStatus } from "@/lib/retention";
 import { OUTREACH_TONES, type OutreachTone } from "@/lib/outreachTones";
 import { OpenDraftButtons } from "./OpenDraftButtons";
 import { CandidateRegistrationSections } from "./CandidateRegistrationSections";
@@ -9,6 +12,7 @@ import {
   generaliseCandidateProfile,
   publishProfile,
   setLinkActive,
+  deleteCandidate,
 } from "@/lib/candidates.functions";
 import {
   addPastedEmployers,
@@ -45,6 +49,10 @@ function ListEditor({ label, values, onChange }: { label: string; values: string
 
 export function CandidateDetailScreen({ candidateId }: { candidateId: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { isAdmin } = useAuth();
+  const [confirmName, setConfirmName] = useState("");
+  const [deleting, setDeleting] = useState<"closed" | "confirm" | "working">("closed");
   const { data, isLoading, error } = useQuery({
     queryKey: ["candidate", candidateId],
     queryFn: () => getCandidateDetail({ data: { id: candidateId } }),
@@ -91,6 +99,20 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
   if (error || !data) return <p className="mt-6 text-muted-foreground">Couldn't load this candidate.</p>;
 
   const { candidate, profile, consent, link, matches } = data;
+  const retention = retentionStatus(Date.parse(candidate.created_at), matches.some((m) => m.status === "placed"));
+  const removeCandidate = async () => {
+    setDeleting("working");
+    setProblem(null);
+    try {
+      await deleteCandidate({ data: { candidateId } });
+      qc.removeQueries({ queryKey: ["candidate", candidateId] });
+      await qc.invalidateQueries({ queryKey: ["candidates"] });
+      void navigate({ to: "/" });
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Couldn't delete the candidate.");
+      setDeleting("confirm");
+    }
+  };
   const profileUrl = link ? `${window.location.origin}/p/${link.token}` : null;
 
   return (
@@ -105,6 +127,13 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
         <p className="mt-1 text-sm text-muted-foreground">
           Screened and authorised — confirmed by {consent.confirmed_by_name ?? "unknown"} on{" "}
           {formatDate(Date.parse(consent.confirmed_at))} at {formatTime(Date.parse(consent.confirmed_at))}.
+        </p>
+      )}
+
+      {(retention.state === "due-soon" || retention.state === "overdue") && (
+        <p role="status" className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          {retention.state === "overdue" ? "This candidate has been held for over 12 months with no placement" : "This candidate reaches 12 months with no placement soon"} — delete their information by{" "}
+          {formatDate(retention.deleteBy)} unless they've asked us to keep it.{isAdmin ? " Use Delete candidate at the bottom of this page." : " Ask an admin to delete it."}
         </p>
       )}
 
@@ -458,6 +487,41 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
           </ul>
         )}
       </Section>
+
+      {isAdmin && (
+        <section className="mt-10 rounded-lg border border-destructive/40 p-4" aria-labelledby="delete-candidate">
+          <h2 id="delete-candidate" className="text-lg font-bold">Delete candidate</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Permanently removes {candidate.first_name}'s record, profile and public link, employer matches and email drafts,
+            registration answers and consent records, CV, videos and documents. This can't be undone.
+          </p>
+          {deleting === "closed" ? (
+            <button type="button" className={`${btn} mt-3 border-destructive/60 text-destructive`} onClick={() => { setConfirmName(""); setDeleting("confirm"); }}>
+              Delete candidate…
+            </button>
+          ) : (
+            <div className="mt-3 grid gap-2 sm:max-w-sm">
+              <label className="grid gap-1 text-sm font-semibold">
+                Type the candidate's first name ({candidate.first_name}) to confirm
+                <input className={`${input} font-normal`} value={confirmName} autoComplete="off" onChange={(e) => setConfirmName(e.target.value)} />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-destructive px-4 text-sm font-semibold text-white hover:bg-destructive/90 disabled:opacity-50"
+                  disabled={deleting === "working" || confirmName.trim().toLowerCase() !== candidate.first_name.trim().toLowerCase()}
+                  onClick={() => void removeCandidate()}
+                >
+                  {deleting === "working" ? "Deleting…" : "Permanently delete"}
+                </button>
+                <button type="button" className={btn} disabled={deleting === "working"} onClick={() => setDeleting("closed")}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { buildPublicPayload, requireConsent } from "./fit";
 import { EMPTY_PROFILE, type ProfileData } from "./types";
 import { registrationDb } from "./registration-db.server";
 import { blockedCompany, companyLines } from "./registration.shared";
+import { candidateStorageObjects } from "./retention";
+import { z } from "zod";
 
 function asProfile(v: unknown): ProfileData {
   const p = (v ?? {}) as Partial<ProfileData>;
@@ -211,4 +213,36 @@ export const setLinkActive = createServerFn({ method: "POST" })
       )
       .eq("candidate_id", data.candidateId);
     if (error) throw new Error("Couldn't change the link.");
+  });
+
+/**
+ * Permanently delete a candidate (admins only). The database cascades remove the
+ * profile, public link, consents, matches, drafts and registration records; the
+ * candidate's private files are then removed from storage.
+ */
+export const deleteCandidate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ candidateId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: admin, error: accessError } = await context.supabase.rpc("is_admin");
+    if (accessError || !admin) throw new Error("Only admins can delete candidates.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = registrationDb(supabaseAdmin);
+    const [{ data: candidate, error: candidateError }, { data: files, error: filesError }] = await Promise.all([
+      db.from("candidates").select("id, first_name, resume_path, source").eq("id", data.candidateId).maybeSingle(),
+      db.from("candidate_registration_files").select("bucket, path").eq("candidate_id", data.candidateId),
+    ]);
+    if (candidateError || filesError) throw new Error("Couldn't load the candidate to delete.");
+    if (!candidate) throw new Error("This candidate has already been deleted.");
+    const objects = candidateStorageObjects(candidate, files ?? []);
+    const { error: deleteError } = await db.from("candidates").delete().eq("id", data.candidateId);
+    if (deleteError) throw new Error("Couldn't delete the candidate. Nothing was removed.");
+    const leftover: string[] = [];
+    for (const [bucket, paths] of Object.entries(objects)) {
+      if (!paths.length) continue;
+      const { error } = await supabaseAdmin.storage.from(bucket).remove(paths);
+      if (error) leftover.push(...paths.map((path) => `${bucket}/${path}`));
+    }
+    if (leftover.length) console.error("Candidate deleted but some files could not be removed", leftover);
+    return { firstName: candidate.first_name, filesRemoved: Object.values(objects).flat().length - leftover.length, filesLeft: leftover.length };
   });

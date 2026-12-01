@@ -5,13 +5,17 @@ import { formatDate } from "@/lib/domain/time";
 import { btnPrimary, Chip, Empty } from "./bits";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { retentionStatus } from "@/lib/retention";
 
 export function CandidatesScreen() {
-  const [registrationsOnly, setRegistrationsOnly] = useState(false);
+  const [filter, setFilter] = useState<"all" | "registrations" | "retention">("all");
   const { data, isLoading, error } = useQuery({
     queryKey: ["candidates"],
     queryFn: () => listCandidates(),
   });
+
+  const rows = (data ?? []).map((c) => ({ ...c, retention: retentionStatus(Date.parse(c.created_at), c.placed_count > 0) }));
+  const dueForReview = (c: (typeof rows)[number]) => c.retention.state === "due-soon" || c.retention.state === "overdue";
 
   return (
     <div className="mt-6">
@@ -38,11 +42,12 @@ export function CandidatesScreen() {
       )}
 
       <div className="mt-4 flex flex-wrap gap-2" aria-label="Candidate filters">
-        <Button variant={registrationsOnly ? "outline" : "default"} className="min-h-11" onClick={() => setRegistrationsOnly(false)}>All candidates</Button>
-        <Button variant={registrationsOnly ? "default" : "outline"} className="min-h-11" onClick={() => setRegistrationsOnly(true)}>New registrations ({(data ?? []).filter(c => c.status === "pending_review").length})</Button>
+        <Button variant={filter === "all" ? "default" : "outline"} className="min-h-11" onClick={() => setFilter("all")}>All candidates</Button>
+        <Button variant={filter === "registrations" ? "default" : "outline"} className="min-h-11" onClick={() => setFilter("registrations")}>New registrations ({rows.filter(c => c.status === "pending_review").length})</Button>
+        <Button variant={filter === "retention" ? "default" : "outline"} className="min-h-11" onClick={() => setFilter("retention")}>12-month review ({rows.filter(dueForReview).length})</Button>
       </div>
       <ul className="mt-4 grid gap-3">
-        {(data ?? []).filter(c => !registrationsOnly || c.status === "pending_review").map((c) => (
+        {rows.filter(c => filter === "all" || (filter === "registrations" ? c.status === "pending_review" : dueForReview(c))).map((c) => (
           <li key={c.id}>
             <Link
               to="/candidates/$candidateId"
@@ -55,6 +60,8 @@ export function CandidatesScreen() {
                 </span>
                 <div className="flex gap-1">
                   {c.status === "pending_review" && <Chip tone="warn">New registration</Chip>}
+                  {c.retention.state === "overdue" && <Chip tone="warn">Over 12 months — delete</Chip>}
+                  {c.retention.state === "due-soon" && <Chip tone="warn">Delete by {formatDate(c.retention.deleteBy)}</Chip>}
                   {c.placed_count > 0 && <Chip tone="good">Placed</Chip>}
                   {c.match_count > 0 && <Chip tone="info">{c.match_count} employers</Chip>}
                   {c.match_count === 0 && <Chip>No employers yet</Chip>}
@@ -68,7 +75,8 @@ export function CandidatesScreen() {
           </li>
         ))}
       </ul>
-      {registrationsOnly && data && !data.some(c => c.status === "pending_review") && <p className="mt-4 text-sm text-muted-foreground">No registrations awaiting review.</p>}
+      {filter === "registrations" && data && !rows.some(c => c.status === "pending_review") && <p className="mt-4 text-sm text-muted-foreground">No registrations awaiting review.</p>}
+      {filter === "retention" && data && !rows.some(dueForReview) && <p className="mt-4 text-sm text-muted-foreground">No candidates are within 30 days of the 12-month mark.</p>}
     </div>
   );
 }
