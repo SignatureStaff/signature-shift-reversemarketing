@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answersSchema, blockedCompany, consentAcceptanceSchema, fileSchema, normaliseCompany, requiredFilesPresent, validateAnswers, VIDEO_BYTES, DOCUMENT_BYTES, type FileMetadata } from "@/lib/registration.shared";
+import { ACKNOWLEDGEMENTS, REVIEW_STEP, authorityExpiry, answersSchema, blockedCompany, consentAcceptanceSchema, fileSchema, normaliseCompany, requiredFilesPresent, validateAnswers, VIDEO_BYTES, DOCUMENT_BYTES, type FileMetadata } from "@/lib/registration.shared";
 import { buildClaudePrompt, buildChatGptPrompt } from "@/lib/claudePrompt";
 
 import { validAnswers, validFiles } from "./registration-fixtures";
@@ -18,22 +18,32 @@ describe("registration consent", () => {
 });
 describe("questionnaire validation", () => {
   it("accepts all requested answers with valid Australian options", () => expect(answersSchema.safeParse(validAnswers).success).toBe(true));
-  it("requires a minimum term only for contract/temp", () => {
-    expect(validateAnswers(validAnswers)).toBeNull();
-    expect(validateAnswers({ ...validAnswers, employmentType: ["Contract/temp"] })).toContain("Minimum contract/temp term");
-    expect(validateAnswers({ ...validAnswers, employmentType: ["Contract/temp"], minimumTerm: "Three months" })).toBeNull();
+  it("treats the minimum assignment length as optional", () => {
+    expect(validateAnswers({ ...validAnswers, employmentType: ["Fixed-term contract"] })).toBeNull();
   });
   it("requires visa type and expiry for visa holders", () => {
-    expect(validateAnswers({ ...validAnswers, workRights: "Visa holder" })).toContain("Which visa");
-    expect(validateAnswers({ ...validAnswers, workRights: "Visa holder", visa: "482" })).toContain("Visa expiry");
+    expect(validateAnswers({ ...validAnswers, workRights: "Visa holder" })).toContain("Visa type");
+    expect(validateAnswers({ ...validAnswers, workRights: "Visa holder", visa: "482" })).toContain("Visa expiry date");
   });
   it("requires licence type only when the candidate has a licence", () => {
     expect(validateAnswers({ ...validAnswers, driverLicence: "Yes" })).toContain("Licence type");
     expect(validateAnswers({ ...validAnswers, driverLicence: "Yes", licenceType: "C" })).toBeNull();
   });
-  for (const key of ["dreamCompanies", "blockedCompanies"]) it(`limits ${key} to five companies`, () => {
-    expect(validateAnswers({ ...validAnswers, [key]: "A\nB\nC\nD\nE" })).toBeNull();
-    expect(validateAnswers({ ...validAnswers, [key]: "A\nB\nC\nD\nE\nF" })).toContain("5 companies");
+  for (const key of ["dreamCompanies", "blockedCompanies"]) it(`limits ${key} to ten companies`, () => {
+    expect(validateAnswers({ ...validAnswers, [key]: "A\nB\nC\nD\nE\nF\nG\nH\nI\nJ" })).toBeNull();
+    expect(validateAnswers({ ...validAnswers, [key]: "A\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK" })).toContain("10 companies");
+  });
+  it("requires one of the three representation options", () => {
+    expect(validateAnswers({ ...validAnswers, representation: "" })).toContain("Marketing approach");
+    expect(validateAnswers({ ...validAnswers, representation: "Option D" })).toContain("valid option");
+  });
+  it("requires all six authority statements and a full-name signature", () => {
+    expect(validateAnswers({ ...validAnswers, acknowledgements: ACKNOWLEDGEMENTS.slice(0, 5) })).toContain("tick every statement");
+    expect(validateAnswers({ ...validAnswers, authoritySignature: "Alex" })).toContain("full name");
+    expect(validateAnswers(validAnswers, REVIEW_STEP)).toBeNull();
+  });
+  it("sets the authority to expire after 90 days", () => {
+    expect(authorityExpiry(new Date("2026-12-01T00:00:00Z"))).toBe("2027-03-01");
   });
   it("rejects invalid email and unexpected fields server-side", () => {
     expect(answersSchema.safeParse({ ...validAnswers, email: "bad" }).success).toBe(false);

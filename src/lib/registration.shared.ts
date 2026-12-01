@@ -24,49 +24,118 @@ export const VIDEO_QUESTIONS = [
   "What do you consider important to you and why?",
   "How would your last manager describe you?",
 ] as const;
-export const STEP_NAMES = ["Privacy and consent", "Your details", "Role and work preferences", "Companies", "Accomplishments", "Remuneration", "Video questions", "Documents", "Review and submit"];
+// Mirrors the "Candidate Reverse Marketing Profile" Word questionnaire (sections 1–9),
+// plus the online-only extras: how they heard about us, money/process questions, videos and uploads.
+export const STEP_NAMES = [
+  "Privacy and consent", "Your details", "Your ideal opportunity", "Location, availability and work rights",
+  "Qualifications and capability", "Career achievements", "Career motivation and remuneration",
+  "Employer approach and conflicts", "How may we represent you?", "Video questions", "Documents", "Review, authority and submit",
+];
+export const QUESTION_STEPS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const VIDEO_STEP = 9;
+export const DOCUMENT_STEP = 10;
+export const REVIEW_STEP = 11;
+export const MAX_COMPANIES = 10;
+export const AUTHORITY_DAYS = 90;
+export const REPRESENTATION_OPTIONS = [
+  "Option A - Anonymous first: Share a de-identified summary initially. Release my name and CV only after I approve the employer.",
+  "Option B - Approval each time: Obtain my approval before contacting or identifying me to every prospective employer.",
+  "Option C - General authority: Contact suitable prospective employers and provide my name and CV, excluding the restrictions listed above.",
+];
+export const ACKNOWLEDGEMENTS = [
+  "I confirm that the information I have provided is accurate to the best of my knowledge.",
+  "I authorise Signature Staff to use this information to assess opportunities and prepare a candidate marketing profile.",
+  "I authorise Signature Staff to approach prospective employers in accordance with the representation option I selected above.",
+  "I understand that my information may be shared with relevant employers or recruitment partners where necessary to explore a suitable opportunity.",
+  "I understand that Signature Staff does not guarantee employer interest, interviews or employment.",
+  `This authority remains valid for ${AUTHORITY_DAYS} days from today. I may withdraw it earlier by notifying Signature Staff in writing.`,
+];
 
-export type Field = { key: string; label: string; type?: "email" | "tel" | "url" | "date" | "textarea" | "select" | "multi" | "companies"; options?: string[]; required?: boolean; when?: [string, string] };
+export type Field = {
+  key: string; label: string; hint?: string;
+  type?: "email" | "tel" | "url" | "date" | "textarea" | "select" | "multi" | "radio" | "companies";
+  options?: string[]; required?: boolean; when?: [string, string]; allRequired?: boolean;
+};
+const achievementHint = "What was the situation, what did you do, and what result did you achieve? Use figures, percentages, timeframes or scale where possible.";
 export const QUESTIONNAIRE: Record<number, Field[]> = {
   1: [
     { key: "firstName", label: "First name", required: true }, { key: "surname", label: "Surname", required: true },
-    { key: "email", label: "Email", type: "email", required: true }, { key: "mobile", label: "Mobile", type: "tel", required: true },
-    { key: "city", label: "Current suburb/city", required: true }, { key: "state", label: "State", type: "select", required: true, options: ["QLD", "NSW", "VIC", "SA", "WA", "TAS", "ACT", "NT"] },
-    { key: "linkedin", label: "LinkedIn profile URL (optional)", type: "url" },
+    { key: "preferredName", label: "Preferred name" },
+    { key: "mobile", label: "Mobile number", type: "tel", required: true }, { key: "email", label: "Email address", type: "email", required: true },
+    { key: "city", label: "Current suburb / location", required: true }, { key: "state", label: "State", type: "select", required: true, options: ["QLD", "NSW", "VIC", "SA", "WA", "TAS", "ACT", "NT"] },
+    { key: "linkedin", label: "LinkedIn profile URL", type: "url" },
+    { key: "currentTitle", label: "Current job title" }, { key: "currentEmployer", label: "Current employer and industry" },
     { key: "heardFrom", label: "How did you hear about Signature Staff?", type: "select", required: true, options: ["Website", "Google", "LinkedIn", "Seek", "Referral", "Social media", "Other"] },
+    { key: "professionalSummary", label: "Professional summary", hint: "In 3–5 sentences, describe your experience, level of responsibility and strongest capabilities.", type: "textarea", required: true },
   ],
   2: [
-    { key: "idealRoles", label: "Ideal roles/titles sought", type: "textarea", required: true },
-    { key: "employmentType", label: "Employment type", type: "multi", required: true, options: ["Full-time", "Part-time", "Casual", "Contract/temp"] },
-    { key: "minimumTerm", label: "Minimum contract/temp term", required: true, when: ["employmentType", "Contract/temp"] },
+    { key: "idealRoles", label: "Preferred role titles", hint: "Include alternative titles you would genuinely consider.", type: "textarea", required: true },
+    { key: "preferredIndustries", label: "Preferred industries" },
+    { key: "organisationTypes", label: "Preferred organisation types", hint: "For example: private business, corporate, government, not-for-profit or family-owned." },
+    { key: "employmentType", label: "Employment types you will consider", type: "multi", required: true, options: ["Permanent full-time", "Permanent part-time", "Casual", "Fixed-term contract", "Temporary assignment", "Consulting / contracting"] },
     { key: "workArrangement", label: "Work arrangement", type: "multi", required: true, options: ["On-site", "Hybrid", "Remote"] },
-    { key: "locationFlexibility", label: "Location flexibility", type: "multi", required: true, options: ["Local only", "FIFO", "Relocate within state", "Relocate interstate", "Overseas"] },
-    { key: "workRights", label: "Work rights", type: "select", required: true, options: ["Australian citizen", "Permanent resident", "Visa holder"] },
-    { key: "visa", label: "Which visa?", required: true, when: ["workRights", "Visa holder"] },
-    { key: "visaExpiry", label: "Visa expiry", type: "date", required: true, when: ["workRights", "Visa holder"] },
-    { key: "noticePeriod", label: "Notice period", required: true }, { key: "earliestStart", label: "Earliest start date", type: "date", required: true },
+    { key: "preferredHours", label: "Preferred hours / roster" }, { key: "minimumTerm", label: "Minimum acceptable assignment length" },
+    { key: "culture", label: "Preferred workplace culture and management style", type: "textarea" },
+    { key: "nonNegotiables", label: "Role requirements and non-negotiables", hint: "Include duties, roster arrangements, travel limits or conditions you would not accept.", type: "textarea" },
+  ],
+  3: [
+    { key: "earliestStart", label: "Earliest commencement date", type: "date", required: true }, { key: "noticePeriod", label: "Notice period", required: true },
+    { key: "locationFlexibility", label: "Location flexibility", type: "multi", required: true, options: ["Local only", "Travel", "DIDO", "FIFO", "Relocate within state", "Relocate interstate", "Overseas"] },
+    { key: "preferredLocations", label: "Preferred locations and travel details", hint: "State preferred locations and any limits on travel, DIDO, FIFO or relocation.", type: "textarea" },
+    { key: "workRights", label: "Australian work rights", type: "select", required: true, options: ["Australian citizen", "Permanent resident", "Visa holder"] },
+    { key: "visa", label: "Visa type", required: true, when: ["workRights", "Visa holder"] },
+    { key: "visaExpiry", label: "Visa expiry date", type: "date", required: true, when: ["workRights", "Visa holder"] },
     { key: "driverLicence", label: "Driver's licence", type: "select", required: true, options: ["Yes", "No"] },
     { key: "licenceType", label: "Licence type", required: true, when: ["driverLicence", "Yes"] },
     { key: "ownVehicle", label: "Own vehicle", type: "select", required: true, options: ["Yes", "No"] },
-    { key: "qualification", label: "Highest qualification", required: true }, { key: "skills", label: "Key skills, software and systems", type: "textarea", required: true },
-  ],
-  3: [
-    { key: "dreamCompanies", label: "Companies you would love to work for (up to 5)", type: "companies" },
-    { key: "blockedCompanies", label: "Companies NOT to contact (up to 5)", type: "companies" },
-    { key: "applications", label: "Companies already considering you or you have applied to", type: "textarea" },
-    { key: "agencies", label: "Recruitment agencies you are actively registered with", type: "textarea" },
+    { key: "interviewAvailability", label: "Availability for interviews" },
   ],
   4: [
-    { key: "saveMoney", label: "How do you save your company money?", type: "textarea", required: true },
-    { key: "makeMoney", label: "How do you make your company money?", type: "textarea", required: true },
-    { key: "improveProcesses", label: "How do you personally improve processes and procedures?", type: "textarea", required: true },
+    { key: "qualification", label: "Highest qualification", required: true },
+    { key: "qualificationsDetail", label: "Qualifications, licences, tickets and clearances", hint: "Include expiry dates where relevant.", type: "textarea" },
+    { key: "skills", label: "Systems, software, equipment and technical skills", type: "textarea", required: true },
+    { key: "leadership", label: "Leadership and scope of responsibility", hint: "Include team size, budgets, sites, customers, projects or operational volume managed.", type: "textarea" },
+    { key: "coreStrengths", label: "Core strengths", hint: "List 5–8 capabilities most relevant to your target roles.", type: "textarea", required: true },
   ],
   5: [
-    { key: "currentPackage", label: "Current annual remuneration and benefits (total remuneration package), itemised", type: "textarea", required: true },
-    { key: "expectedPackage", label: "Expected package for a new role", type: "textarea", required: true },
-    { key: "acceptableRange", label: "The remuneration range you will accept", required: true },
+    { key: "achievement1", label: "Achievement 1", hint: achievementHint, type: "textarea", required: true },
+    { key: "achievement2", label: "Achievement 2", hint: achievementHint, type: "textarea", required: true },
+    { key: "achievement3", label: "Achievement 3", hint: achievementHint, type: "textarea" },
+    { key: "achievement4", label: "Achievement 4", hint: achievementHint, type: "textarea" },
+    { key: "saveMoney", label: "How do you save your company money?", type: "textarea" },
+    { key: "makeMoney", label: "How do you make your company money?", type: "textarea" },
+    { key: "improveProcesses", label: "How do you personally improve processes and procedures?", type: "textarea" },
+    { key: "recognition", label: "Professional recognition or feedback", hint: "Include awards, promotions, client feedback or recurring strengths identified by managers and colleagues.", type: "textarea" },
+    { key: "differentiator", label: "What differentiates you from candidates with similar experience?", type: "textarea", required: true },
+  ],
+  6: [
+    { key: "motivation", label: "Why are you considering a new opportunity?", hint: "Keep this factual and professional.", type: "textarea", required: true },
+    { key: "currentPackage", label: "Current remuneration and benefits", hint: "Include base salary or hourly rate, superannuation, bonuses, allowances, vehicle, accommodation or other benefits.", type: "textarea", required: true },
+    { key: "expectedPackage", label: "Target remuneration", hint: "State whether superannuation is included.", required: true },
+    { key: "acceptableRange", label: "Minimum package you would realistically accept", required: true },
+    { key: "importantBenefits", label: "Benefits or conditions that are important to you", type: "textarea" },
+  ],
+  7: [
+    { key: "dreamCompanies", label: "Preferred employers or organisations", hint: `List up to ${MAX_COMPANIES}, one per line. Add any particular interest if helpful.`, type: "companies" },
+    { key: "blockedCompanies", label: "Employers Signature Staff must not contact", hint: `Include your current employer, related companies or confidential exclusions. Up to ${MAX_COMPANIES}, one per line.`, type: "companies" },
+    { key: "applications", label: "Organisations you have applied to or spoken with during the past 12 months", hint: "Include the role, approximate date and whether you applied directly or through an agency.", type: "textarea" },
+    { key: "agencies", label: "Recruitment agencies currently representing you", type: "textarea" },
+    { key: "conflicts", label: "Other confidentiality concerns or potential conflicts", type: "textarea" },
+  ],
+  8: [
+    { key: "representation", label: "Marketing approach", hint: "Select one. Signature Staff will respect the option you choose.", type: "radio", required: true, options: REPRESENTATION_OPTIONS },
+    { key: "representationNotes", label: "Additional instructions about how you may represent me", type: "textarea" },
   ],
 };
+/** Section 9 of the Word form: shown on the review step, all six ticks plus a typed signature are required. */
+export const AUTHORITY_FIELDS: Field[] = [
+  { key: "acknowledgements", label: "Candidate authority and acknowledgement", type: "multi", required: true, allRequired: true, options: ACKNOWLEDGEMENTS },
+  { key: "authoritySignature", label: "Type your full name as your signature", required: true },
+];
+export const ALL_FIELDS: Field[] = [...Object.values(QUESTIONNAIRE).flat(), ...AUTHORITY_FIELDS];
+export function authorityExpiry(from: Date): string {
+  return new Date(from.getTime() + AUTHORITY_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
 export type Answers = Record<string, string | string[]>;
 export function fieldVisible(field: Field, answers: Answers) {
   if (!field.when) return true;
@@ -78,8 +147,9 @@ export function companyLines(value: string | string[] | undefined): string[] {
   return (Array.isArray(value) ? value : (value ?? "").split(/\r?\n/)).map(s => s.trim()).filter(Boolean);
 }
 export function validateAnswers(answers: Answers, step?: number): string | null {
-  for (const [number, fields] of Object.entries(QUESTIONNAIRE)) {
-    if (step !== undefined && Number(number) !== step) continue;
+  const groups: [number, Field[]][] = [...Object.entries(QUESTIONNAIRE).map(([n, f]) => [Number(n), f] as [number, Field[]]), [REVIEW_STEP, AUTHORITY_FIELDS]];
+  for (const [number, fields] of groups) {
+    if (step !== undefined && number !== step) continue;
     for (const field of fields) {
       if (!fieldVisible(field, answers)) continue;
       const value = answers[field.key];
@@ -88,7 +158,9 @@ export function validateAnswers(answers: Answers, step?: number): string | null 
       const entries = Array.isArray(value) ? value : [value ?? ""];
       if (field.required && !entries.some(v => v.trim())) return `Please complete: ${field.label}.`;
       if (field.options && entries.some(v => v && !field.options?.includes(v))) return `Choose a valid option for ${field.label}.`;
-      if (field.type === "companies" && companyLines(value).length > 5) return "Enter no more than 5 companies in each list.";
+      if (field.allRequired && field.options?.some(option => !entries.includes(option))) return `Please tick every statement under ${field.label}.`;
+      if (field.key === "authoritySignature" && value && String(value).trim().split(/\s+/).length < 2) return "Type your full name (first name and surname) as your signature.";
+      if (field.type === "companies" && companyLines(value).length > MAX_COMPANIES) return `Enter no more than ${MAX_COMPANIES} companies in each list.`;
       if (field.type === "email" && !z.string().email().safeParse(value).success) return "Enter a valid email address.";
       if (field.type === "tel" && !/^[+()\d\s-]{8,25}$/.test(String(value ?? ""))) return "Enter a valid mobile number.";
       if (field.type === "url" && value && !z.string().url().safeParse(value).success) return "Enter a full LinkedIn URL.";
@@ -98,10 +170,10 @@ export function validateAnswers(answers: Answers, step?: number): string | null 
   }
   return null;
 }
-export const answersSchema = z.record(z.union([z.string().trim().max(4000), z.array(z.string().trim().max(200)).max(10)])).superRefine((a, ctx) => {
+export const answersSchema = z.record(z.union([z.string().trim().max(4000), z.array(z.string().trim().max(300)).max(10)])).superRefine((a, ctx) => {
   const error = validateAnswers(a);
   if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
-  const keys = new Set(Object.values(QUESTIONNAIRE).flat().map(f => f.key));
+  const keys = new Set(ALL_FIELDS.map(f => f.key));
   if (Object.keys(a).some(key => !keys.has(key))) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Unexpected questionnaire field." });
 });
 export const consentAcceptanceSchema = z.object({ agreed: z.literal(true), typedName: z.string().trim().min(3).max(200).refine(v => v.split(/\s+/).length >= 2, "Type your full name."), otherRoles: z.boolean(), version: z.number().int().positive() });

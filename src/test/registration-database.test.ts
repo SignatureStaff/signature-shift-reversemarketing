@@ -16,7 +16,7 @@ beforeAll(async () => {
     create table public.matches(id uuid primary key default gen_random_uuid(),candidate_id uuid,employer_id uuid);
     create table storage.objects(bucket_id text,name text);
   `);
-  const migration = await readFile(".lovable/drafts/drft_01m7pf7227fq78yhahx5brqxsn/migrations/20261118062300_candidate_registration.sql", "utf8");
+  const migration = await readFile("drizzle/migrations/0002_candidate_registration.sql", "utf8");
   await db.exec(migration);
 }, 60000);
 afterAll(async () => db.close());
