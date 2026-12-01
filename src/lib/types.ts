@@ -1,6 +1,16 @@
 // Shared types for Signature Reverse Marketing.
 
-export type Role = "admin" | "recruiter";
+// Must match the app_users_roles_check constraint in the database (admin, sender, tester).
+// "sender" is the recruiter role: automatic sign-up gives it to every Signature Staff account.
+export type Role = "admin" | "sender" | "tester";
+export const DB_ROLES: readonly Role[] = ["admin", "sender", "tester"];
+export const ROLE_OPTIONS: { id: Role; label: string }[] = [
+  { id: "sender", label: "Recruiter" },
+  { id: "admin", label: "Admin" },
+];
+export function roleLabel(role: string): string {
+  return ROLE_OPTIONS.find((r) => r.id === role)?.label ?? (role === "tester" ? "Tester" : role);
+}
 
 export interface AppUser {
   id: string;

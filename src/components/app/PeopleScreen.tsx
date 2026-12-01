@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
-import type { Role } from "@/lib/types";
+import { ROLE_OPTIONS, roleLabel, type Role } from "@/lib/types";
 import { AdminOnly } from "./Shell";
 import { Chip } from "./bits";
-
-const ALL_ROLES: { id: Role; label: string }[] = [
-  { id: "recruiter", label: "Recruiter" },
-  { id: "admin", label: "Admin" },
-];
 
 export function PeopleScreen() {
   const { people, user, setPersonRoles } = useAuth();
@@ -49,13 +44,13 @@ export function PeopleScreen() {
                 <div className="flex gap-1">
                   {p.roles.map((r) => (
                     <Chip key={r} tone={r === "admin" ? "info" : "plain"}>
-                      {r}
+                      {roleLabel(r)}
                     </Chip>
                   ))}
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-4 text-sm">
-                {ALL_ROLES.map((r) => (
+                {ROLE_OPTIONS.map((r) => (
                   <label key={r.id} className="flex items-center gap-2">
                     <input
                       type="checkbox"
