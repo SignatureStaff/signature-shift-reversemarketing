@@ -72,14 +72,20 @@ export async function draftOutreachEmail(args: {
   summary: string;
   profileUrl: string;
   signature: string;
+  toneInstruction: string;
+  closing: string;
 }): Promise<{ subject: string; body: string }> {
+  const { toneInstruction, closing, ...details } = args;
   return askJson<{ subject: string; body: string }>(
-    `You write short, warm outreach emails for Signature Staff, a Cairns recruitment agency, marketing a screened candidate to an employer. Rules:
+    `You write short outreach emails for Signature Staff, a Cairns recruitment agency, marketing a screened candidate to an employer. Rules:
+- Tone: ${toneInstruction}
 - Refer to the candidate by FIRST NAME ONLY. Never include a surname, phone number, email address, or referee names.
-- 120-180 words. Mention the role they're hiring for if known, why the candidate fits, and that Signature Staff can arrange an introduction and handles placement.
+- 120-180 words. Mention the role they're hiring for if known and why the candidate fits.
+- Never mention a placement fee, price, rate or percentage — fees vary by position and are discussed later.
 - Include the candidate profile link exactly as given.
-- End with the provided signature block, unchanged.
+- Finish the message with this soft call to action, unchanged: "${closing.replace(/"/g, "'")}"
+- Then end with the provided signature block, unchanged.
 Return ONLY a JSON object with keys subject and body.`,
-    JSON.stringify(args),
+    JSON.stringify(details),
   );
 }

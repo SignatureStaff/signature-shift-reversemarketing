@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { OUTREACH_TONES, type OutreachTone } from "@/lib/outreachTones";
 import { OpenDraftButtons } from "./OpenDraftButtons";
 import { CandidateRegistrationSections } from "./CandidateRegistrationSections";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,6 +60,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
   const [pasted, setPasted] = useState("");
   const [skip, setSkip] = useState<Set<number>>(new Set());
   const [draftEdits, setDraftEdits] = useState<Record<string, { subject: string; body: string }>>({});
+  const [tones, setTones] = useState<Record<string, OutreachTone>>({});
 
   useEffect(() => {
     if (data?.profile) {
@@ -402,17 +404,53 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                           body={(draftEdits[m.draft.id]?.body ?? m.draft.body ?? "").replaceAll("/p/", `${window.location.origin}/p/`)}
                         />
                       </div>
+                      <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                    <select
+                      aria-label="Email tone"
+                      className={`${input} w-auto`}
+                      value={tones[m.id] ?? ""}
+                      onChange={(e) => setTones({ ...tones, [m.id]: e.target.value as OutreachTone })}
+                    >
+                      <option value="">Default tone</option>
+                      {OUTREACH_TONES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
+                        <button
+                          type="button"
+                          className={btn}
+                          disabled={busy !== null || !link?.active}
+                          onClick={() => {
+                            const draftId = m.draft!.id;
+                            void act(`draft-${m.id}`, async () => {
+                              await generateOutreach({ data: { matchId: m.id, tone: tones[m.id] } });
+                              setDraftEdits((all) => { const next = { ...all }; delete next[draftId]; return next; });
+                            }, "Email redrafted in the chosen tone. Your unsaved edits were replaced.");
+                          }}
+                        >
+                          {busy === `draft-${m.id}` ? "Redrafting…" : "Redraft in this tone"}
+                        </button>
+                      </div>
                     </div>
                   ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Email tone"
+                      className={`${input} w-auto`}
+                      value={tones[m.id] ?? ""}
+                      onChange={(e) => setTones({ ...tones, [m.id]: e.target.value as OutreachTone })}
+                    >
+                      <option value="">Default tone</option>
+                      {OUTREACH_TONES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
                     <button
                       type="button"
                       className={btn}
                       disabled={busy !== null || !link?.active}
                       title={link?.active ? undefined : "Publish the profile link first"}
-                      onClick={() => void act(`draft-${m.id}`, () => generateOutreach({ data: { matchId: m.id } }), "Email draft ready — review and copy it.")}
+                      onClick={() => void act(`draft-${m.id}`, () => generateOutreach({ data: { matchId: m.id, tone: tones[m.id] } }), "Email draft ready — review and copy it.")}
                     >
                       {busy === `draft-${m.id}` ? "Drafting…" : "Draft outreach email"}
                     </button>
+                    </div>
                   )}
                 </div>}
               </li>

@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { draftOutreachEmail } from "./ai.server";
+import { CLOSING_SETTING, DEFAULT_CLOSING, DEFAULT_TONE, TONE_SETTING, isTone, toneInstruction } from "./outreachTones";
 import { type MatchStatus, MATCH_STATUSES } from "./employers.shared";
 import { checkEmployerExclusion } from "./employer-exclusions.server";
 import { z } from "zod";
@@ -91,7 +92,7 @@ export const updateMatchStatus = createServerFn({ method: "POST" })
 
 export const generateOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { matchId: string }) => input)
+  .inputValidator((input: { matchId: string; tone?: string | undefined }) => input)
   .handler(async ({ data, context }) => {
     const { supabase } = context;
     const { data: match } = await supabase.from("matches").select("*").eq("id", data.matchId).single();
@@ -102,6 +103,11 @@ export const generateOutreach = createServerFn({ method: "POST" })
       supabase.from("profile_links").select("token, headline, summary, active").eq("candidate_id", match.candidate_id).maybeSingle(),
       supabase.from("app_settings").select("value").eq("key", "email_signature").maybeSingle(),
     ]);
+    const { data: toneRows } = await supabase.from("app_settings").select("key, value").in("key", [TONE_SETTING, CLOSING_SETTING]);
+    const stored = Object.fromEntries((toneRows ?? []).map((r) => [r.key, r.value]));
+    const defaultTone = stored[TONE_SETTING];
+    const tone = isTone(data.tone) ? data.tone : isTone(defaultTone) ? defaultTone : DEFAULT_TONE;
+    const closing = stored[CLOSING_SETTING]?.trim() || DEFAULT_CLOSING;
     if (!employer || !candidate) throw new Error("Match not found.");
     await checkEmployerExclusion(supabase, match.candidate_id, employer.name);
     if (!link?.active) throw new Error("Publish the candidate's profile link first — the email links to it.");
@@ -117,6 +123,8 @@ export const generateOutreach = createServerFn({ method: "POST" })
       summary: link.summary,
       profileUrl,
       signature: sigRow?.value ?? "The Signature Staff team\nSignature Staff, Cairns",
+      toneInstruction: toneInstruction(tone),
+      closing,
     });
 
     const { data: existing } = await supabase.from("outreach_drafts").select("id").eq("match_id", data.matchId).maybeSingle();
