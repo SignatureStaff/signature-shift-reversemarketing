@@ -7,7 +7,7 @@ import { EMPTY_PROFILE, type ProfileData } from "./types";
 import { registrationDb } from "./registration-db.server";
 import { companyLines } from "./registration.shared";
 import { isMissingTable, loadDoNotContact, outreachDb, type MatchContactRow } from "./outreach-db.server";
-import { FLAG, contactSafety, dncSignature } from "./outreachResearch.shared";
+import { FLAG, dncSignature, isClearableNeedsContact, matchOutreachState } from "./outreachResearch.shared";
 import { candidateStorageObjects } from "./retention";
 import { z } from "zod";
 
@@ -129,8 +129,7 @@ export const getCandidateDetail = createServerFn({ method: "POST" })
       matches: (matches ?? []).map((m) => {
         const employer = (employers ?? []).find((e) => e.id === m.employer_id) ?? null;
         const saved = contacts.find((c) => c.match_id === m.id) ?? null;
-        const facts = { employer_name: employer?.name ?? "", employer_url: saved?.employer_url ?? employer?.ad_url ?? "", contact_email: saved?.email ?? "" };
-        const { employerBlocked, personBlocked } = contactSafety(facts, { first_name: saved?.first_name ?? "", last_name: saved?.last_name ?? "", email: saved?.email ?? "" }, dnc.entries);
+        const { employerBlocked, personBlocked, needsContact } = matchOutreachState(employer, saved, dnc.entries);
         // A listed person is never shown or used as the contact.
         const contact = saved && personBlocked
           ? { ...saved, first_name: null, last_name: null, role: null, email: null, source_url: null, verified_current: false, review_flags: [FLAG.personRemoved] }
@@ -139,7 +138,8 @@ export const getCandidateDetail = createServerFn({ method: "POST" })
           ...m,
           employer,
           contact,
-          needsContact: !contact?.email,
+          needsContact,
+          clearable: isClearableNeedsContact({ employerBlocked, personBlocked, needsContact }),
           draft: (drafts ?? []).find((d) => d.match_id === m.id) ?? null,
           blocked: employerBlocked?.name ?? null,
         };

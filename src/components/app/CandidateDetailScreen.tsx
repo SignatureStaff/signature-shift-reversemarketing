@@ -16,6 +16,8 @@ import {
 } from "@/lib/candidates.functions";
 import {
   addManualEmployer,
+  clearNeedsContact,
+  removeEmployer,
   updateMatchStatus,
   generateOutreach,
   saveDraft,
@@ -27,6 +29,7 @@ import { btn, btnPrimary, input, Chip, CopyButton, Empty, Section } from "./bits
 import { DoNotContactSection } from "./DoNotContactSection";
 import { ResearchPaste } from "./ResearchPaste";
 import { MatchContactPanel } from "./MatchContactPanel";
+import { ConfirmAction } from "./ConfirmAction";
 
 function ListEditor({ label, values, onChange }: { label: string; values: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -100,7 +103,9 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
 
   const { candidate, profile, consent, link, matches, doNotContact, lastSearch } = data;
   const ordered = [...matches.filter((m) => !m.needsContact), ...matches.filter((m) => m.needsContact)];
-  const needsContactCount = matches.filter((m) => m.needsContact && !m.blocked).length;
+  // Same rule as the server: no usable contact email, and not blocked by the do-not-contact list.
+  const clearable = matches.filter((m) => m.clearable);
+  const needsContactCount = clearable.length;
   const retention = retentionStatus(Date.parse(candidate.created_at), matches.some((m) => m.status === "placed"));
   const removeCandidate = async () => {
     setDeleting("working");
@@ -313,15 +318,34 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
             {ordered.map((m, index) => (
               <li key={m.id} className="grid gap-3">
                 {m.needsContact && (index === 0 || !ordered[index - 1]?.needsContact) && (
-                  <h3 className="mt-2 text-lg font-bold">
-                    Needs contact <span className="font-normal text-muted-foreground">({needsContactCount})</span>
-                    <span className="block text-sm font-normal text-muted-foreground">No draft is created until each of these has a verified contact email.</span>
-                  </h3>
+                  <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="text-lg font-bold">
+                      Needs contact <span className="font-normal text-muted-foreground">({needsContactCount})</span>
+                      <span className="block text-sm font-normal text-muted-foreground">No draft is created until each of these has a verified contact email.</span>
+                    </h3>
+                    {needsContactCount > 0 && (
+                      <ConfirmAction
+                        label={busy === "clear-needs-contact" ? "Clearing…" : "Clear Needs contact"}
+                        className={`${btn} border-destructive/60 text-destructive`}
+                        disabled={busy !== null}
+                        title={`Remove ${needsContactCount} employer${needsContactCount === 1 ? "" : "s"} with no contact?`}
+                        description={`This removes the ${needsContactCount} employer${needsContactCount === 1 ? "" : "s"} under Needs contact from ${candidate.first_name}'s list, with any outreach drafts. Employers blocked by the do-not-contact list stay. The do-not-contact list itself isn't changed. This can't be undone.`}
+                        confirmLabel={`Remove ${needsContactCount}`}
+                        onConfirm={() =>
+                          void act("clear-needs-contact", () =>
+                            clearNeedsContact({ data: { candidateId, matchIds: clearable.map((m) => m.id) } }).then((r) =>
+                              setNotice(`Removed ${r.removed} employer${r.removed === 1 ? "" : "s"} from Needs contact.`),
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                  </div>
                 )}
               <div className="rounded-lg border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold">{m.employer?.name ?? "Unknown employer"}</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {m.fit_score !== null && <Chip tone="info">Fit {m.fit_score}</Chip>}
                     <select
                       aria-label={`Status for ${m.employer?.name ?? "employer"}`}
@@ -336,6 +360,17 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                         </option>
                       ))}
                     </select>
+                    <ConfirmAction
+                      label={busy === `remove-${m.id}` ? "Removing…" : "Remove"}
+                      className={`${btn} border-destructive/60 text-destructive`}
+                      disabled={busy !== null}
+                      title={`Remove ${m.employer?.name ?? "this employer"}?`}
+                      description={`This removes ${m.employer?.name ?? "this employer"} from ${candidate.first_name}'s list, with its outreach draft and contact. The do-not-contact list isn't changed. This can't be undone.`}
+                      confirmLabel="Remove"
+                      onConfirm={() =>
+                        void act(`remove-${m.id}`, () => removeEmployer({ data: { candidateId, matchId: m.id } }), `Removed ${m.employer?.name ?? "the employer"}.`)
+                      }
+                    />
                   </div>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">

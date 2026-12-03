@@ -14,6 +14,8 @@ import {
 } from "./outreachTones";
 import { type MatchStatus, MATCH_STATUSES, asProfileData } from "./employers.shared";
 import { checkEmployerExclusion } from "./employer-exclusions.server";
+import { removeCandidateEmployers, type RemovalRequest } from "./employer-removal";
+import { assertInvitedStaff, supabaseRemovalStore } from "./employer-removal.server";
 import {
   PENDING_MIGRATION,
   isMissingTable,
@@ -256,6 +258,51 @@ async function checkedMatch(supabase: Parameters<typeof outreachDb>[0], matchId:
   }
   return { match, employer, contact, dnc };
 }
+
+async function removeEmployers(
+  supabase: Parameters<typeof outreachDb>[0],
+  request: RemovalRequest,
+) {
+  await assertInvitedStaff(supabase);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return removeCandidateEmployers(supabaseRemovalStore(supabase, supabaseAdmin), request);
+}
+
+/** Removes one employer from this candidate's list, with its outreach draft and contact. */
+export const removeEmployer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ candidateId: z.string().uuid(), matchId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) =>
+    removeEmployers(context.supabase, {
+      mode: "one",
+      candidateId: data.candidateId,
+      matchId: data.matchId,
+    }),
+  );
+
+/**
+ * Removes every employer the recruiter confirmed under "Needs contact". The server
+ * re-checks each one and changes nothing if any has gained a contact or become blocked.
+ */
+export const clearNeedsContact = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        candidateId: z.string().uuid(),
+        matchIds: z.array(z.string().uuid()).min(1).max(500),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) =>
+    removeEmployers(context.supabase, {
+      mode: "needs-contact",
+      candidateId: data.candidateId,
+      matchIds: data.matchIds,
+    }),
+  );
 
 export const updateMatchStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
