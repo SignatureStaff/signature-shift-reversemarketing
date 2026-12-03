@@ -5,7 +5,9 @@ import { analyzeResume, generaliseProfile } from "./ai.server";
 import { buildPublicPayload, requireConsent } from "./fit";
 import { EMPTY_PROFILE, type ProfileData } from "./types";
 import { registrationDb } from "./registration-db.server";
-import { blockedCompany, companyLines } from "./registration.shared";
+import { companyLines } from "./registration.shared";
+import { isMissingTable, loadDoNotContact, outreachDb, type MatchContactRow } from "./outreach-db.server";
+import { FLAG, contactSafety, dncSignature } from "./outreachResearch.shared";
 import { candidateStorageObjects } from "./retention";
 import { z } from "zod";
 
@@ -93,23 +95,28 @@ export const getCandidateDetail = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const [{ data: candidate }, { data: profile }, { data: consent }, { data: link }, { data: matches }, registrationResult] = await Promise.all([
+    const [{ data: candidate }, { data: profile }, { data: consent }, { data: link }, { data: matches }, registrationResult, dnc, runResult] = await Promise.all([
       registrationDb(supabase).from("candidates").select("*").eq("id", data.id).maybeSingle(),
       supabase.from("candidate_profiles").select("*").eq("candidate_id", data.id).maybeSingle(),
       supabase.from("candidate_consents").select("*").eq("candidate_id", data.id).order("confirmed_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("profile_links").select("*").eq("candidate_id", data.id).maybeSingle(),
       supabase.from("matches").select("*").eq("candidate_id", data.id).order("created_at", { ascending: false }),
       registrationDb(supabase).from("candidate_registrations").select("answers").eq("candidate_id", data.id).maybeSingle(),
+      loadDoNotContact(supabase, data.id),
+      outreachDb(supabase).from("employer_search_runs").select("*").eq("candidate_id", data.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (registrationResult.error) throw new Error("Couldn't load the candidate's company exclusions.");
     if (!candidate) throw new Error("Candidate not found.");
 
     const employerIds = (matches ?? []).map((m) => m.employer_id);
     const matchIds = (matches ?? []).map((m) => m.id);
-    const [{ data: employers }, { data: drafts }] = await Promise.all([
+    const [{ data: employers }, { data: drafts }, contactResult] = await Promise.all([
       employerIds.length ? supabase.from("employers").select("*").in("id", employerIds) : Promise.resolve({ data: [] }),
       matchIds.length ? supabase.from("outreach_drafts").select("*").in("match_id", matchIds) : Promise.resolve({ data: [] }),
+      matchIds.length ? outreachDb(supabase).from("match_contacts").select("*").in("match_id", matchIds) : Promise.resolve({ data: [] as MatchContactRow[], error: null }),
     ]);
+    if (contactResult.error && !isMissingTable(contactResult.error)) throw new Error("Couldn't load employer contacts.");
+    const contacts = contactResult.error ? [] : (contactResult.data ?? []);
 
     return {
       candidate,
@@ -117,13 +124,26 @@ export const getCandidateDetail = createServerFn({ method: "POST" })
       consent,
       link,
       dreamCompanies: companyLines(registrationResult.data?.answers['dreamCompanies']),
-      blockedCompanies: companyLines(registrationResult.data?.answers['blockedCompanies']),
-      matches: (matches ?? []).map((m) => ({
-        ...m,
-        employer: (employers ?? []).find((e) => e.id === m.employer_id) ?? null,
-        draft: (drafts ?? []).find((d) => d.match_id === m.id) ?? null,
-        blocked: blockedCompany((employers ?? []).find(e => e.id === m.employer_id)?.name ?? "", companyLines(registrationResult.data?.answers['blockedCompanies'])) ?? null,
-      })),
+      doNotContact: { entries: dnc.entries, manual: dnc.manual, registration: dnc.registration, pendingMigration: dnc.pendingMigration, signature: dncSignature(dnc.entries) },
+      lastSearch: runResult.error ? null : runResult.data,
+      matches: (matches ?? []).map((m) => {
+        const employer = (employers ?? []).find((e) => e.id === m.employer_id) ?? null;
+        const saved = contacts.find((c) => c.match_id === m.id) ?? null;
+        const facts = { employer_name: employer?.name ?? "", employer_url: saved?.employer_url ?? employer?.ad_url ?? "", contact_email: saved?.email ?? "" };
+        const { employerBlocked, personBlocked } = contactSafety(facts, { first_name: saved?.first_name ?? "", last_name: saved?.last_name ?? "", email: saved?.email ?? "" }, dnc.entries);
+        // A listed person is never shown or used as the contact.
+        const contact = saved && personBlocked
+          ? { ...saved, first_name: null, last_name: null, role: null, email: null, source_url: null, verified_current: false, review_flags: [FLAG.personRemoved] }
+          : saved;
+        return {
+          ...m,
+          employer,
+          contact,
+          needsContact: !contact?.email,
+          draft: (drafts ?? []).find((d) => d.match_id === m.id) ?? null,
+          blocked: employerBlocked?.name ?? null,
+        };
+      }),
     };
   });
 

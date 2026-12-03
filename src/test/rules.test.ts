@@ -71,15 +71,17 @@ describe("employer fit scoring", () => {
   });
 });
 
-import { buildChatGptPrompt, buildClaudePrompt, chatgptUrl, parseEmployerLines } from "@/lib/claudePrompt";
+import { buildChatGptPrompt, buildClaudePrompt, chatgptUrl } from "@/lib/claudePrompt";
 
 describe("Claude employer prompt", () => {
-  it("uses only first name and profile details", () => {
+  it("uses only first name and profile details, and asks for one json block", () => {
     const p = buildClaudePrompt({ firstName: "Sam", profile });
     expect(p).toContain("Candidate: Sam");
     expect(p).toContain("Chef de Partie");
-    expect(p).toContain("Employer name | website or job ad link | one-line reason");
+    expect(p).toContain("DO NOT CONTACT (JSON list from screening): []");
+    expect(p).toContain('"contact_email":""');
     expect(p).toContain("Existing client");
+    expect(p).toContain("listClientUsers and getClientDetails");
   });
 
   it("drops the existing-client step for ChatGPT but keeps the reply format", () => {
@@ -87,19 +89,11 @@ describe("Claude employer prompt", () => {
     expect(p).not.toContain("Existing client");
     expect(p).not.toContain("Z Rec");
     expect(p).toContain("Candidate: Sam");
-    expect(p).toContain("Employer name | website or job ad link | one-line reason");
-    expect(p).toContain("1. Search the web");
-    expect(p).toContain("2. Reply with a plain list");
+    expect(p).toContain("reply with ONE fenced json block only");
+    expect(p).toContain("1. Find employers in");
+    expect(p).toContain("4. Write a personalisation_note");
+    expect(p).not.toContain("5. ");
     expect(chatgptUrl(p)).toBe(`https://chatgpt.com/?q=${encodeURIComponent(p)}`);
-  });
-
-  it("parses pasted lines, skipping blanks and tolerating missing fields", () => {
-    const rows = parseEmployerLines("Oaks Resort | https://oaks.com | Hiring chefs\n\nSheraton\nCrystalbrook | Existing client, hires often");
-    expect(rows).toEqual([
-      { name: "Oaks Resort", link: "https://oaks.com", reason: "Hiring chefs" },
-      { name: "Sheraton", link: "", reason: "" },
-      { name: "Crystalbrook", link: "", reason: "Existing client, hires often" },
-    ]);
   });
 });
 
@@ -130,7 +124,7 @@ describe("Exa instruction", () => {
     for (const p of [_claude, _gpt]) {
       const text = p({ firstName: "Sam", profile: { target_titles: ["Chef"], skills: [], locations: ["Cairns"], industries: [] } });
       expect(text.startsWith("If you have the Exa search tool connected")).toBe(true);
-      expect(text).toContain("Employer name | website or job ad link | one-line reason");
+      expect(text).toContain("reply with ONE fenced json block only");
     }
   });
 });

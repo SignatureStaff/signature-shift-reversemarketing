@@ -86,15 +86,15 @@ describe("do-not-contact protection", () => {
     expect(blockedCompany("Other Hotel", ["Blocked Hotel"])).toBeUndefined();
     expect(blockedCompany("Foothotel", ["Hotel"])).toBeUndefined();
   });
-  it("includes dream-company priorities and exclusions in both prompts, without private answers", () => {
+  it("includes dream-company priorities and the do-not-contact list in both prompts, without private answers", () => {
     for (const builder of [buildClaudePrompt, buildChatGptPrompt]) {
-      const prompt = builder({ firstName: "Alex", profile: { target_titles: ["Chef"], skills: ["Menu planning"], industries: ["Hospitality"], locations: ["Cairns"] }, dreamCompanies: ["Dream Resort"], blockedCompanies: ["Blocked Hotel"] });
-      expect(prompt).toContain("Dream companies to prioritise: Dream Resort");
-      expect(prompt).toContain("Do not contact or suggest these companies");
-      expect(prompt).toContain("Blocked Hotel");
+      const prompt = builder({ firstName: "Alex", profile: { target_titles: ["Chef"], skills: ["Menu planning"], industries: ["Hospitality"], locations: ["Cairns"] }, dreamCompanies: ["Dream Resort"], doNotContact: [{ type: "employer", name: "Blocked Hotel", aliases: [], email: "", domain: "", note: "Current employer, confidential" }] });
+      expect(prompt).toContain("Prioritise these if suitable: Dream Resort.");
+      expect(prompt).toContain('DO NOT CONTACT (JSON list from screening): [{"type":"employer","name":"Blocked Hotel"');
+      expect(prompt).not.toContain("Current employer, confidential");
       expect(prompt).not.toContain("alex@example.test");
       expect(prompt).not.toContain("$70,000");
-      expect(prompt).toContain("Employer name | website or job ad link | one-line reason");
+      expect(prompt).toContain("reply with ONE fenced json block only");
     }
   });
 });

@@ -15,7 +15,6 @@ import {
   deleteCandidate,
 } from "@/lib/candidates.functions";
 import {
-  addPastedEmployers,
   addManualEmployer,
   updateMatchStatus,
   generateOutreach,
@@ -23,8 +22,11 @@ import {
 } from "@/lib/employers.functions";
 import { MATCH_STATUSES, type ProfileData, type MatchStatus } from "@/lib/types";
 import { formatDate, formatTime } from "@/lib/domain/time";
-import { buildChatGptPrompt, buildClaudePrompt, chatgptUrl, claudeUrl, AI_URL_LIMIT, parseEmployerLines } from "@/lib/claudePrompt";
+import { buildChatGptPrompt, buildClaudePrompt, chatgptUrl, claudeUrl, AI_URL_LIMIT } from "@/lib/claudePrompt";
 import { btn, btnPrimary, input, Chip, CopyButton, Empty, Section } from "./bits";
+import { DoNotContactSection } from "./DoNotContactSection";
+import { ResearchPaste } from "./ResearchPaste";
+import { MatchContactPanel } from "./MatchContactPanel";
 
 function ListEditor({ label, values, onChange }: { label: string; values: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -65,8 +67,6 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [manual, setManual] = useState({ name: "", jobTitle: "", location: "", adUrl: "", notes: "" });
-  const [pasted, setPasted] = useState("");
-  const [skip, setSkip] = useState<Set<number>>(new Set());
   const [draftEdits, setDraftEdits] = useState<Record<string, { subject: string; body: string }>>({});
   const [tones, setTones] = useState<Record<string, OutreachTone>>({});
 
@@ -98,7 +98,9 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
   if (isLoading) return <p className="mt-6 text-muted-foreground">Loading candidate…</p>;
   if (error || !data) return <p className="mt-6 text-muted-foreground">Couldn't load this candidate.</p>;
 
-  const { candidate, profile, consent, link, matches } = data;
+  const { candidate, profile, consent, link, matches, doNotContact, lastSearch } = data;
+  const ordered = [...matches.filter((m) => !m.needsContact), ...matches.filter((m) => m.needsContact)];
+  const needsContactCount = matches.filter((m) => m.needsContact && !m.blocked).length;
   const retention = retentionStatus(Date.parse(candidate.created_at), matches.some((m) => m.status === "placed"));
   const removeCandidate = async () => {
     setDeleting("working");
@@ -230,9 +232,18 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
         </div>
       </Section>
 
+      <DoNotContactSection
+        candidateId={candidateId}
+        manual={doNotContact.manual}
+        registration={doNotContact.registration}
+        pendingMigration={doNotContact.pendingMigration}
+        act={act}
+        busy={busy}
+      />
+
       <Section title="Employers" count={matches.length} id="employers">
         {(() => {
-          const promptInput = { firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] }, dreamCompanies: data.dreamCompanies, blockedCompanies: data.blockedCompanies };
+          const promptInput = { firstName: candidate.first_name, profile: edited ?? { target_titles: [], skills: [], locations: [], industries: [] }, dreamCompanies: data.dreamCompanies, doNotContact: doNotContact.entries };
           const prompt = buildClaudePrompt(promptInput);
           const gptPrompt = buildChatGptPrompt(promptInput);
           const url = claudeUrl(prompt);
@@ -240,7 +251,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
           return (
             <div>
               <p className="text-sm text-muted-foreground">
-                Opens your AI in a new tab with a research prompt (first name and profile details only). Use a work account with chat training turned off. Send it, then paste the list below.
+                Opens your AI in a new tab with a research prompt (first name, profile details and the do-not-contact list). Use a work account with chat training turned off. Send it, then paste the whole reply below.
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {url.length <= AI_URL_LIMIT && (
@@ -259,75 +270,15 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
           );
         })()}
 
-        {(() => {
-          const rows = parseEmployerLines(pasted);
-          const chosen = rows.filter((_, i) => !skip.has(i));
-          return (
-            <div className="mt-4 rounded-md border p-3">
-              <label className="grid gap-1 text-sm">
-                <span className="font-semibold">Paste employers</span>
-                <textarea
-                  className={`${input} min-h-28 py-2`}
-                  placeholder="Employer name | website or job ad link | one-line reason"
-                  value={pasted}
-                  onChange={(e) => {
-                    setPasted(e.target.value);
-                    setSkip(new Set());
-                  }}
-                />
-              </label>
-              {rows.length > 0 && (
-                <>
-                  <ul className="mt-3 grid gap-2">
-                    {rows.map((r, i) => (
-                      <li key={i} className="flex items-start gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          className="mt-1"
-                          aria-label={`Keep ${r.name}`}
-                          checked={!skip.has(i)}
-                          onChange={() => {
-                            const next = new Set(skip);
-                            if (next.has(i)) next.delete(i);
-                            else next.add(i);
-                            setSkip(next);
-                          }}
-                        />
-                        <span>
-                          <strong>{r.name}</strong>
-                          {/^existing client/i.test(r.reason) && <> <Chip tone="good">Existing client</Chip></>}
-                          {r.link && <span className="block break-all text-muted-foreground">{r.link}</span>}
-                          {r.reason && <span className="block text-muted-foreground">{r.reason}</span>}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={btn}
-                      disabled={busy !== null || chosen.length === 0}
-                      onClick={() =>
-                        void act("paste", () =>
-                          addPastedEmployers({ data: { candidateId, rows: chosen } }).then((r) => {
-                            setPasted("");
-                            setSkip(new Set());
-                            setNotice(`Added ${r.added} employer${r.added === 1 ? "" : "s"}.`);
-                          }),
-                        )
-                      }
-                    >
-                      {busy === "paste" ? "Adding…" : `Add ${chosen.length} kept employer${chosen.length === 1 ? "" : "s"}`}
-                    </button>
-                    <button type="button" className={btn} onClick={() => { setPasted(""); setSkip(new Set()); }}>
-                      Discard all
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          );
-        })()}
+        <ResearchPaste candidateId={candidateId} entries={doNotContact.entries} signature={doNotContact.signature} busy={busy} act={act} onAdded={setNotice} />
+        {lastSearch && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Last search added {lastSearch.employers_added} employer{lastSearch.employers_added === 1 ? "" : "s"}
+            {lastSearch.claude_excluded + lastSearch.employers_excluded > 0 ? ` · ${lastSearch.claude_excluded + lastSearch.employers_excluded} excluded by the do-not-contact list` : ""}
+            {lastSearch.contacts_excluded > 0 ? ` · ${lastSearch.contacts_excluded} contact${lastSearch.contacts_excluded === 1 ? "" : "s"} removed` : ""}
+            {lastSearch.created_by_name ? ` · ${lastSearch.created_by_name}` : ""} · {formatDate(Date.parse(lastSearch.created_at))}
+          </p>
+        )}
 
         <details className="mt-4 rounded-md border p-3">
           <summary className="cursor-pointer text-sm font-semibold">Add an employer manually</summary>
@@ -359,8 +310,15 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
           </div>
         ) : (
           <ul className="mt-3 grid gap-3">
-            {matches.map((m) => (
-              <li key={m.id} className="rounded-lg border bg-card p-4">
+            {ordered.map((m, index) => (
+              <li key={m.id} className="grid gap-3">
+                {m.needsContact && (index === 0 || !ordered[index - 1]?.needsContact) && (
+                  <h3 className="mt-2 text-lg font-bold">
+                    Needs contact <span className="font-normal text-muted-foreground">({needsContactCount})</span>
+                    <span className="block text-sm font-normal text-muted-foreground">No draft is created until each of these has a verified contact email.</span>
+                  </h3>
+                )}
+              <div className="rounded-lg border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold">{m.employer?.name ?? "Unknown employer"}</span>
                   <div className="flex items-center gap-2">
@@ -384,11 +342,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                   {[m.employer?.job_title, m.employer?.location, m.fit_reason].filter(Boolean).join(" · ")}
                 </p>
                 {m.blocked && <p role="alert" className="mt-2 text-sm font-semibold text-destructive">Do not contact — this employer matches “{m.blocked}” in the candidate's exclusions. Outreach is blocked.</p>}
-                {m.employer?.ad_url && (
-                  <a href={m.employer.ad_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-brand-navy underline dark:text-brand-sky">
-                    View the ad
-                  </a>
-                )}
+                {!m.blocked && <MatchContactPanel matchId={m.id} contact={m.contact} needsContact={m.needsContact} adUrl={m.employer?.ad_url ?? null} busy={busy} act={act} />}
                 {m.status_updated_by && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {m.status} — marked by {m.status_updated_by}
@@ -428,7 +382,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                           Save edits
                         </button>
                         <OpenDraftButtons
-                          to={null}
+                          to={m.contact?.email ?? null}
                           subject={draftEdits[m.draft.id]?.subject ?? m.draft.subject ?? ""}
                           body={(draftEdits[m.draft.id]?.body ?? m.draft.body ?? "").replaceAll("/p/", `${window.location.origin}/p/`)}
                         />
@@ -446,7 +400,8 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                         <button
                           type="button"
                           className={btn}
-                          disabled={busy !== null || !link?.active}
+                          disabled={busy !== null || !link?.active || m.needsContact}
+                          title={m.needsContact ? "Add a contact first" : undefined}
                           onClick={() => {
                             const draftId = m.draft!.id;
                             void act(`draft-${m.id}`, async () => {
@@ -459,7 +414,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                         </button>
                       </div>
                     </div>
-                  ) : (
+                  ) : m.needsContact ? null : (
                     <div className="flex flex-wrap items-center gap-2">
                     <select
                       aria-label="Email tone"
@@ -482,6 +437,7 @@ export function CandidateDetailScreen({ candidateId }: { candidateId: string }) 
                     </div>
                   )}
                 </div>}
+              </div>
               </li>
             ))}
           </ul>
