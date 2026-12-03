@@ -19,6 +19,7 @@ export type Database = {
           key: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           value: string
@@ -36,6 +37,7 @@ export type Database = {
           roles: string[]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           email?: string | null
           name: string
@@ -60,6 +62,7 @@ export type Database = {
           note: string | null
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           flagged_at?: string
@@ -94,6 +97,7 @@ export type Database = {
           start_at: string
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           classification_id: string
           client_id: string
@@ -130,6 +134,7 @@ export type Database = {
           confirmed_by_name: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           confirmed_at?: string
@@ -154,6 +159,57 @@ export type Database = {
           },
         ]
       }
+      candidate_do_not_contact: {
+        Row: {
+          aliases: string[]
+          candidate_id: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          domain: string | null
+          email: string | null
+          id: string
+          name: string
+          note: string | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          candidate_id: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          domain?: string | null
+          email?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          type: string
+        }
+        Update: {
+          aliases?: string[]
+          candidate_id?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          domain?: string | null
+          email?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_do_not_contact_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candidate_profiles: {
         Row: {
           approved_at: string | null
@@ -164,6 +220,7 @@ export type Database = {
           generalised: boolean
           summary: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -203,6 +260,7 @@ export type Database = {
           user_agent: string | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           candidate_id: string
@@ -254,6 +312,7 @@ export type Database = {
           token_hash: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           candidate_id?: string | null
@@ -299,17 +358,18 @@ export type Database = {
       }
       candidate_registrations: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           candidate_id: string
           submitted_at: string
         }
+        ComputedFields: never
         Insert: {
-          answers: Json
+          answers: NonNullable<Json>
           candidate_id: string
           submitted_at?: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           candidate_id?: string
           submitted_at?: string
         }
@@ -337,6 +397,7 @@ export type Database = {
           status: string
           surname: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -374,6 +435,7 @@ export type Database = {
           updated_by: string | null
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           ccc_cleared?: boolean
           note?: string | null
@@ -392,6 +454,54 @@ export type Database = {
         }
         Relationships: []
       }
+      employer_search_runs: {
+        Row: {
+          candidate_id: string
+          claude_excluded: number
+          contacts_excluded: number
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          employers_added: number
+          employers_excluded: number
+          id: string
+          needs_contact: number
+        }
+        ComputedFields: never
+        Insert: {
+          candidate_id: string
+          claude_excluded?: number
+          contacts_excluded?: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          employers_added?: number
+          employers_excluded?: number
+          id?: string
+          needs_contact?: number
+        }
+        Update: {
+          candidate_id?: string
+          claude_excluded?: number
+          contacts_excluded?: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          employers_added?: number
+          employers_excluded?: number
+          id?: string
+          needs_contact?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employer_search_runs_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employers: {
         Row: {
           ad_url: string | null
@@ -405,6 +515,7 @@ export type Database = {
           notes: string | null
           source: string
         }
+        ComputedFields: never
         Insert: {
           ad_url?: string | null
           adzuna_job_id?: string | null
@@ -436,6 +547,7 @@ export type Database = {
           client_id: string
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           worker_id: string
@@ -452,6 +564,7 @@ export type Database = {
           refresh_token: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           refresh_token?: string | null
@@ -463,6 +576,66 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      match_contacts: {
+        Row: {
+          email: string | null
+          employer_url: string | null
+          first_name: string | null
+          is_existing_client: boolean
+          last_name: string | null
+          match_id: string
+          personalisation_note: string | null
+          personalisation_source_url: string | null
+          review_flags: string[]
+          role: string | null
+          source_url: string | null
+          updated_at: string
+          updated_by: string | null
+          verified_current: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          email?: string | null
+          employer_url?: string | null
+          first_name?: string | null
+          is_existing_client?: boolean
+          last_name?: string | null
+          match_id: string
+          personalisation_note?: string | null
+          personalisation_source_url?: string | null
+          review_flags?: string[]
+          role?: string | null
+          source_url?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_current?: boolean
+        }
+        Update: {
+          email?: string | null
+          employer_url?: string | null
+          first_name?: string | null
+          is_existing_client?: boolean
+          last_name?: string | null
+          match_id?: string
+          personalisation_note?: string | null
+          personalisation_source_url?: string | null
+          review_flags?: string[]
+          role?: string | null
+          source_url?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_current?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_contacts_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: true
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       matches: {
         Row: {
@@ -476,6 +649,7 @@ export type Database = {
           status_updated_at: string | null
           status_updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           created_at?: string
@@ -524,6 +698,7 @@ export type Database = {
           status: string
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           job_id: string
@@ -552,6 +727,7 @@ export type Database = {
           match_id: string
           subject: string | null
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           edited_at?: string | null
@@ -592,6 +768,7 @@ export type Database = {
           summary: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           activated_at?: string | null
           active?: boolean
@@ -631,6 +808,7 @@ export type Database = {
           text: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           privacy_url: string
@@ -651,6 +829,7 @@ export type Database = {
           ip: string
           window_started_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts: number
           ip: string
@@ -675,6 +854,7 @@ export type Database = {
           typed_name: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           candidate_id?: string | null
@@ -731,6 +911,7 @@ export type Database = {
           start_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           classification_id: string
           client_id: string
@@ -773,6 +954,7 @@ export type Database = {
           region_set_by: string | null
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           name: string
           postcode?: string | null
@@ -799,6 +981,7 @@ export type Database = {
           source: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           error?: string | null
           finished_at?: string | null
@@ -838,6 +1021,7 @@ export type Database = {
           suburb: string | null
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           classification_ids?: string[]
           first_name: string
@@ -881,8 +1065,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      is_admin: { Args: never; Returns: boolean }
-      is_invited: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_invited: { Args: Record<PropertyKey, never>; Returns: boolean }
       registration_normalise_company: { Args: { v: string }; Returns: string }
       registration_save_consent: {
         Args: { p_text: string; p_url: string }
