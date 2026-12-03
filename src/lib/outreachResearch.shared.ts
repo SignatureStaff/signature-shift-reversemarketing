@@ -615,6 +615,52 @@ export function contactSafety(
   };
 }
 
+export interface SavedContactFacts {
+  employer_url: string | null;
+  email: string | null;
+  first_name: string | null;
+  last_name: string | null;
+}
+
+export interface MatchOutreachState {
+  /** The employer entry that blocks this employer, if any. */
+  employerBlocked: DncEntry | undefined;
+  /** The saved contact is a listed person, so it must not be shown or used. */
+  personBlocked: boolean;
+  /** No usable contact email (none saved, or the saved contact is a listed person). */
+  needsContact: boolean;
+}
+
+/**
+ * One rule for a match's outreach state, shared by the candidate page, the
+ * "Needs contact" heading count and the Clear Needs contact action.
+ */
+export function matchOutreachState(
+  employer: { name: string; ad_url: string | null } | null,
+  contact: SavedContactFacts | null,
+  entries: DncEntry[],
+): MatchOutreachState {
+  const { employerBlocked, personBlocked } = contactSafety(
+    {
+      employer_name: employer?.name ?? "",
+      employer_url: contact?.employer_url ?? employer?.ad_url ?? "",
+      contact_email: contact?.email ?? "",
+    },
+    {
+      first_name: contact?.first_name ?? "",
+      last_name: contact?.last_name ?? "",
+      email: contact?.email ?? "",
+    },
+    entries,
+  );
+  return { employerBlocked, personBlocked, needsContact: !contact?.email || personBlocked };
+}
+
+/** Counted under "Needs contact (N)" and removed by Clear Needs contact. Blocked employers stay. */
+export function isClearableNeedsContact(state: MatchOutreachState): boolean {
+  return state.needsContact && !state.employerBlocked;
+}
+
 /* ------------------------------------------------------------------ */
 /* Drafts                                                              */
 /* ------------------------------------------------------------------ */
